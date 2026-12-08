@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bitcoin HEX Generator</title>
+
+<style>
+:root {
+    --bg: #0b1120;
+    --panel: #151f30;
+    --cell: #202c40;
+    --border: #2b3a50;
+    --orange: #f7931a;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --green: #4ade80;
+}
+* {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    padding: 12px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+}
+.container { max-width: 560px; margin: auto; }
+.header { text-align: center; margin-bottom: 16px; }
+.header h2 { color: var(--orange); margin: 8px 0; font-size: 23px; }
+.header p { color: var(--muted); font-size: 12px; margin: 0; }
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+}
+.section-title { font-size: 12px; color: var(--muted); margin-bottom: 9px; }
+.address-input {
+    width: 100%;
+    padding: 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: white;
+    outline: none;
+    font-size: 12px;
+}
+.address-input:focus { border-color: var(--orange); }
+
+/* Таблица: фиксированная сетка, равные колонки */
+table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 2px 3px;
+}
+td { padding: 0; text-align: center; }
+td.number-cell { width: 20px; }
+.number { color: var(--muted); font-size: 10px; }
+
+.hex {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    background: var(--cell);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: clamp(8px, 1.8vw, 12px);
+    transition: background .15s, color .15s, border-color .15s;
+    line-height: 1;
+}
+.hex:hover { background: #37465d; }
+
+/* Заблокированный — зелёный */
+.hex.locked {
+    background: #24543e;
+    color: #fff;
+    border-color: var(--green);
+    font-weight: bold;
+}
+/* Активный (выбранный в ключе) — оранжевый */
+.hex.active {
+    background: var(--orange);
+    color: #111827;
+    border-color: var(--orange);
+    font-weight: bold;
+}
+/* Заблокированный И активный — оранжевый с зелёной рамкой */
+.hex.locked.active {
+    background: var(--orange);
+    color: #111827;
+    border-color: var(--green);
+    box-shadow: inset 0 0 0 2px var(--green);
+}
+
+.lock-icon {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    font-size: 8px;
+    line-height: 1;
+    z-index: 5;
+    pointer-events: none;
+    opacity: .9;
+}
+
+.actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+button.action {
+    flex: 1 1 110px;
+    padding: 11px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--cell);
+    color: white;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+button.action:hover { background: #37465d; }
+button.primary { background: var(--orange); color: #111827; }
+button.primary:hover { background: #ffad42; }
+button.green { background: #173e30; color: var(--green); border: 1px solid #24543e; }
+
+.result { display: grid; gap: 12px; }
+.result-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.value {
+    color: var(--orange);
+    font-family: monospace;
+    font-size: 13px;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+.copy {
+    margin-top: 7px;
+    padding: 7px 11px;
+    background: var(--cell);
+    color: white;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 11px;
+}
+.status { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+.status b { color: var(--orange); }
+.status .ok { color: var(--green); }
+.status .warn { color: #fbbf24; }
+.warning { color: #fbbf24; font-size: 11px; line-height: 1.5; margin: 12px 2px; }
+
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0,0,0,.82);
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+.modal.show { display: flex; animation: fadeIn .2s ease; }
+.modal-content {
+    width: 100%;
+    max-width: 430px;
+    background: #172235;
+    border: 1px solid var(--orange);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 15px 60px #0008;
+    animation: slideUp .25s ease;
+}
+.modal-header { text-align: center; margin-bottom: 20px; }
+.success-icon {
+    width: 48px; height: 48px;
+    margin: auto auto 12px;
+    border-radius: 50%;
+    background: #173e30;
+    color: #4ade80;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+}
+.modal-header h3 { margin: 0; color: #4ade80; font-size: 19px; }
+.modal-header p { color: var(--muted); font-size: 12px; }
+.modal-field { margin-bottom: 14px; }
+.modal-field label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 7px; }
+.modal-value {
+    background: #0b1120;
+    padding: 11px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    color: var(--orange);
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+}
+.modal-actions { display: grid; gap: 9px; margin-top: 20px; }
+.modal-actions button {
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.download-btn { background: var(--orange); color: #111827; }
+.reload-btn { background: #29384e; color: white; }
+.close-btn { background: transparent; color: var(--muted); }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media(max-width: 480px) {
+    body { padding: 7px; }
+    .panel { padding: 8px; }
+    td.number-cell { width: 16px; }
+    .number { font-size: 9px; }
+    table { border-spacing: 1px 3px; }
+    .hex { border-radius: 2px; font-size: 9px; }
+    .header h2 { font-size: 20px; }
+    .actions { flex-wrap: wrap; }
+    button.action { flex: 1 1 100px; }
+    .lock-icon { font-size: 7px; }
+}
+@media(max-width: 360px) {
+    td.number-cell { display: none; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h2>₿ Bitcoin HEX Generator</h2>
+        <p>Заблокируйте один или несколько HEX-символов в каждой из 18 строк</p>
+    </div>
+
+    <div class="panel">
+        <div class="section-title">Bitcoin-адрес для проверки</div>
+        <input
+            id="targetAddress"
+            class="address-input"
+            type="text"
+            placeholder="Введите Bitcoin Legacy Address"
+            autocomplete="off"
+            spellcheck="false"
+        >
+    </div>
+
+    <div class="panel">
+        <div class="section-title">HEX таблица · 18 × 16 · <span id="spaceInfo">пространство: 0</span></div>
+        <table id="hexTable"><tbody></tbody></table>
+
+        <div class="actions">
+            <button class="action primary" id="randomBtn">Случайный ключ</button>
+            <button class="action" id="randomTableBtn">Случайно по таблице</button>
+            <button class="action" id="autoBtn">Автоклик: ВЫКЛ</button>
+            <button class="action" id="resetBtn">Сбросить</button>
+        </div>
+
+        <div class="actions">
+            <button class="action green" id="startBtn">▶ Старт поиск</button>
+            <button class="action" id="stopBtn">■ Стоп</button>
+        </div>
+
+        <div class="status" id="lockStatus">Заблокировано символов: 0</div>
+        <div class="status" id="progressStatus">Комбинаций: —</div>
+    </div>
+
+    <div class="panel">
+        <div class="result">
+            <div>
+                <div class="result-label">Текущий HEX-ключ (18 символов)</div>
+                <div class="value" id="shortKey">000000000000000000</div>
+            </div>
+            <div>
+                <div class="result-label">Сгенерированный Bitcoin Address</div>
+                <div class="value" id="address">Ожидание...</div>
+                <button class="copy" id="copyBtn">Копировать адрес</button>
+            </div>
+        </div>
+        <div class="status" id="status">Ожидание проверки</div>
+    </div>
+
+    <p class="warning">
+        ⚠ 18 HEX-символов обеспечивают только 72 бита энтропии.
+        Не используйте такие ключи для хранения реальных Bitcoin-средств.
+    </p>
+
+</div>
+
+<div class="modal" id="successModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="success-icon">✓</div>
+            <h3>Адрес подтверждён!</h3>
+            <p>Сгенерированный адрес соответствует указанному адресу.</p>
+        </div>
+        <div class="modal-field">
+            <label>Bitcoin Address</label>
+            <div class="modal-value" id="modalAddress"></div>
+        </div>
+        <div class="modal-field">
+            <label>HEX Private Key</label>
+            <div class="modal-value" id="modalKey"></div>
+        </div>
+        <div class="modal-actions">
+            <button class="download-btn" id="downloadBtn">↓ Скачать результат TXT</button>
+            <button class="reload-btn" id="reloadBtn">↻ Обновить страницу</button>
+            <button class="close-btn" id="closeBtn">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- Worker -->
+<script id="workerCode" type="text/plain">
+import { secp256k1 } from "https://esm.sh/@noble/curves@1.8.1/secp256k1.js";
+import { sha256 } from "https://esm.sh/@noble/hashes@1.7.1/sha2.js";
+import { ripemd160 } from "https://esm.sh/@noble/hashes@1.7.1/ripemd160.js";
+import bs58 from "https://esm.sh/bs58@6.0.0";
+
+function base58Check(payload) {
+    const first = sha256(payload);
+    const second = sha256(first);
+    const checksum = second.slice(0, 4);
+    const result = new Uint8Array(payload.length + 4);
+    result.set(payload);
+    result.set(checksum, payload.length);
+    return bs58.encode(result);
+}
+
+function generateAddress(hex) {
+    const privateBytes = new Uint8Array(32);
+    for (let i = 0; i < 18; i++) {
+        const c = hex.charCodeAt(i);
+        const v = c <= 57 ? c - 48 : c - 55;
+        const byteIdx = 32 - 9 + (i >> 1);
+        if (i & 1) privateBytes[byteIdx] |= v;
+        else privateBytes[byteIdx] = v << 4;
+    }
+    const publicKey = secp256k1.getPublicKey(privateBytes, true);
+    const publicHash = ripemd160(sha256(publicKey));
+    const payload = new Uint8Array(21);
+    payload[0] = 0x00;
+    payload.set(publicHash, 1);
+    return base58Check(payload);
+}
+
+self.onmessage = (e) => {
+    const { id, batch, target } = e.data;
+    const results = [];
+    for (const hex of batch) {
+        try {
+            const address = generateAddress(hex);
+            results.push({ hex, address, match: target ? address === target : false });
+        } catch (err) {
+            results.push({ hex, address: null, error: String(err) });
+        }
+    }
+    self.postMessage({ id, results });
+};
+</script>
+
+<script type="module">
+
+import { secp256k1 } from "https://esm.sh/@noble/curves@1.8.1/secp256k1.js";
+import { sha256 } from "https://esm.sh/@noble/hashes@1.7.1/sha2.js";
+import { ripemd160 } from "https://esm.sh/@noble/hashes@1.7.1/ripemd160.js";
+import bs58 from "https://esm.sh/bs58@6.0.0";
+
+const HEX = "0123456789ABCDEF";
+const ROWS = 18;
+
+const blocked = Array.from({ length: ROWS }, () => new Set());
+const manual = Array.from({ length: ROWS }, () => null);
+let currentSelection = Array(ROWS).fill("0");
+
+let cachedSizes = null;
+let cachedTotal = 0n;
+
+let running = false;
+let matched = false;
+
+const table = document.getElementById("hexTable");
+const tbody = table.querySelector("tbody");
+const keyDisplay = document.getElementById("shortKey");
+const addressDisplay = document.getElementById("address");
+const statusDisplay = document.getElementById("status");
+const lockStatus = document.getElementById("lockStatus");
+const progressStatus = document.getElementById("progressStatus");
+const spaceInfo = document.getElementById("spaceInfo");
+
+const FIXED_ADDRESS = "1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU";
+document.getElementById("targetAddress").value = FIXED_ADDRESS;
+
+let currentAddress = "";
+let currentKey = "";
+let autoClick = null;
+
+// СОЗДАНИЕ ТАБЛИЦЫ
+for (let row = 0; row < ROWS; row++) {
+    const tr = document.createElement("tr");
+
+    const numberTd = document.createElement("td");
+    numberTd.className = "number-cell";
+    const number = document.createElement("div");
+    number.className = "number";
+    number.textContent = row + 1;
+    numberTd.appendChild(number);
+    tr.appendChild(numberTd);
+
+    for (const char of HEX) {
+        const td = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hex";
+        btn.textContent = char;
+        btn.dataset.char = char;
+
+        btn.addEventListener("click", () => {
+            const set = blocked[row];
+            if (set.has(char)) {
+                set.delete(char);
+                if (manual[row] === char) manual[row] = null;
+                // если удалили текущий выбор — выбрать первый доступный
+                if (currentSelection[row] === char) {
+                    currentSelection[row] = set.size ? set.values().next().value : "0";
+                }
+            } else {
+                set.add(char);
+                manual[row] = char;
+                currentSelection[row] = char;
+            }
+            rebuildCache();
+            updateRow(row);
+            update();
+        });
+
+        td.appendChild(btn);
+        tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+}
+
+// КЭШ
+function rebuildCache() {
+    cachedSizes = blocked.map(s => BigInt(s.size));
+    cachedTotal = cachedSizes.reduce((a, b) => a * b, 1n);
+    if (cachedSizes.some(s => s === 0n)) cachedTotal = 0n;
+    spaceInfo.textContent = `пространство: ${cachedTotal.toString()}`;
+}
+
+function indexToKey(idx) {
+    if (cachedTotal === 0n) return "";
+    let n = idx;
+    const chars = new Array(ROWS);
+    for (let i = ROWS - 1; i >= 0; i--) {
+        const size = cachedSizes[i];
+        const r = Number(n % size);
+        n = n / size;
+        const arr = [...blocked[i]].sort();
+        chars[i] = arr[r];
+    }
+    return chars.join("");
+}
+
+// ОБНОВЛЕНИЕ СТРОКИ (иконка замка создаётся один раз)
+function updateRow(row) {
+    const tr = tbody.rows[row];
+    if (!tr) return;
+    const buttons = tr.querySelectorAll(".hex");
+    buttons.forEach(btn => {
+        const char = btn.dataset.char;
+        const isBlocked = blocked[row].has(char);
+        const isActive = currentSelection[row] === char;
+
+        btn.classList.toggle("locked", isBlocked);
+        btn.classList.toggle("active", isActive);
+
+        let icon = btn.querySelector(".lock-icon");
+        if (isBlocked) {
+            if (!icon) {
+                icon = document.createElement("span");
+                icon.className = "lock-icon";
+                icon.textContent = "🔒";
+                btn.appendChild(icon);
+            }
+        } else if (icon) {
+            icon.remove();
+        }
+
+        btn.title = isBlocked
+            ? "Заблокировано. Нажмите для разблокировки"
+            : "Заблокировать символ";
+    });
+
+    const total = blocked.reduce((sum, s) => sum + s.size, 0);
+    lockStatus.textContent = "Заблокировано символов: " + total;
+}
+
+function updateAllRows() {
+    for (let i = 0; i < ROWS; i++) updateRow(i);
+}
+
+function base58Check(payload) {
+    const first = sha256(payload);
+    const second = sha256(first);
+    const checksum = second.slice(0, 4);
+    const result = new Uint8Array(payload.length + 4);
+    result.set(payload);
+    result.set(checksum, payload.length);
+    return bs58.encode(result);
+}
+
+function generateAddress(hex) {
+    if (!/^[0-9A-F]{18}$/.test(hex)) throw new Error("Invalid HEX");
+    const fullHex = hex.padStart(64, "0");
+    const privateBytes = Uint8Array.from(
+        fullHex.match(/.{2}/g),
+        byte => parseInt(byte, 16)
+    );
+    const publicKey = secp256k1.getPublicKey(privateBytes, true);
+    const publicHash = ripemd160(sha256(publicKey));
+    const payload = new Uint8Array(21);
+    payload[0] = 0x00;
+    payload.set(publicHash, 1);
+    return base58Check(payload);
+}
+
+function syncSelection() {
+    for (let i = 0; i < ROWS; i++) {
+        const set = blocked[i];
+        if (set.size === 0) {
+            // позиция свободна — берём manual (последний случайный/ручной выбор) или "0"
+            if (!manual[i]) manual[i] = "0";
+            currentSelection[i] = manual[i];
+        } else if (set.size === 1) {
+            currentSelection[i] = set.values().next().value;
+        } else {
+            if (!set.has(currentSelection[i])) {
+                currentSelection[i] = set.values().next().value;
+            }
+        }
+    }
+}
+
+function buildKeyFromSelection() {
+    syncSelection();
+    return currentSelection.join("");
+}
+
+function update() {
+    const hex = buildKeyFromSelection();
+    keyDisplay.textContent = hex;
+
+    try {
+        const address = generateAddress(hex);
+        currentAddress = address;
+        currentKey = hex;
+        addressDisplay.textContent = address;
+
+        const target = document.getElementById("targetAddress").value.trim();
+        if (!target) {
+            statusDisplay.textContent = "Введите адрес для проверки";
+            return;
+        }
+        if (address === target) {
+            statusDisplay.innerHTML = `<span class="ok">✓ Совпадение подтверждено</span>`;
+            if (!matched) {
+                matched = true;
+                handleMatch(address, hex);
+            }
+        } else {
+            statusDisplay.textContent = "Адрес не совпадает с указанным";
+        }
+    } catch (error) {
+        currentAddress = "";
+        currentKey = "";
+        addressDisplay.textContent = "Некорректный приватный ключ";
+        statusDisplay.textContent = "Ошибка генерации";
+    }
+}
+
+document.getElementById("targetAddress").addEventListener("input", update);
+
+// СЛУЧАЙНЫЙ КЛЮЧ: по одному символу на позицию (при пустой позиции — блокируем выбранный)
+// СЛУЧАЙНЫЙ КЛЮЧ: полностью случайный ключ, blocked не трогаем
+function randomize() {
+	matched = false;
+    const rand = new Uint8Array(ROWS);
+    crypto.getRandomValues(rand);
+
+    for (let i = 0; i < ROWS; i++) {
+        const set = blocked[i];
+        let chosen;
+
+        if (set.size > 0) {
+            // если позиция заблокирована вручную — выбираем из заблокированных
+            const arr = [...set].sort();
+            chosen = arr[rand[i] % arr.length];
+        } else {
+            // иначе — любой из 16, blocked не меняем
+            chosen = HEX[rand[i] & 15];
+            manual[i] = chosen;   // только подсветка
+        }
+
+        currentSelection[i] = chosen;
+    }
+
+    // Пересобираем кэш только если blocked менялся — здесь не менялся,
+    // но на всякий случай (если ранее были изменения) оставляем.
+    rebuildCache();
+    updateAllRows();
+    update();
+}
+
+// СЛУЧАЙНО ПО ТАБЛИЦЕ: в каждой незаблокированной позиции — 2 разных символа
+function randomizeTable() {
+    if (running) return;
+	matched = false;  
+    for (let i = 0; i < ROWS; i++) {
+        const set = blocked[i];
+        if (set.size > 0) continue;
+
+        const buf = new Uint8Array(2);
+        crypto.getRandomValues(buf);
+        let a = buf[0] & 15;
+        let b = buf[1] & 15;
+        if (b === a) b = (b + 1 + (buf[0] & 7)) & 15;
+
+        blocked[i] = new Set([HEX[a], HEX[b]]);
+        manual[i] = null;
+        currentSelection[i] = HEX[a];
+    }
+
+    rebuildCache();
+    updateAllRows();
+
+    if (cachedTotal === 0n) {
+        statusDisplay.textContent = "Пустые позиции";
+        return;
+    }
+
+    const idx = randomBigIntBelow(cachedTotal);
+    const hex = indexToKey(idx);
+    for (let i = 0; i < ROWS; i++) currentSelection[i] = hex[i];
+    keyDisplay.textContent = hex;
+    updateAllRows();
+    currentKey = hex;
+    addressDisplay.textContent = "считаем…";
+    statusDisplay.textContent = "Случайная генерация (×2): считаем адрес…";
+
+    try {
+        const address = generateAddress(hex);
+        currentAddress = address;
+        addressDisplay.textContent = address;
+        const target = document.getElementById("targetAddress").value.trim();
+        if (target && address === target) {
+            statusDisplay.innerHTML = `<span class="ok">✓ Совпадение подтверждено</span>`;
+            if (!matched) {
+                matched = true;
+                handleMatch(address, hex);
+            }
+        } else {
+            statusDisplay.textContent = target
+                ? "Случайная генерация: адрес не совпадает"
+                : "Случайная генерация: введите адрес для проверки";
+        }
+    } catch (e) {
+        addressDisplay.textContent = "Ошибка генерации";
+        statusDisplay.textContent = "Ошибка генерации";
+    }
+}
+
+/* ---------- Случайные числа ---------- */
+function gcd(a, b) { while (b) { [a, b] = [b, a % b]; } return a; }
+
+function randomBigIntBelow(n) {
+    if (n <= 1n) return 0n;
+    const bits = n.toString(2).length;
+    const bytes = Math.ceil(bits / 8);
+    const buf = new Uint8Array(bytes);
+    for (;;) {
+        crypto.getRandomValues(buf);
+        let v = 0n;
+        for (const b of buf) v = (v << 8n) | BigInt(b);
+        if (v < n) return v;
+    }
+}
+
+/* ---------- Стратегия обхода ---------- */
+let visit = null;
+
+function pickStep(total) {
+    for (let attempt = 0; attempt < 64; attempt++) {
+        const s = randomBigIntBelow(total - 1n) + 1n;
+        if (gcd(s, total) === 1n) return s;
+    }
+    return 1n;
+}
+
+function resetVisit() {
+    const total = cachedTotal;
+    if (total <= 0n) return;
+    visit = {
+        total,
+        next: randomBigIntBelow(total),
+        step: pickStep(total),
+        checksInPhase: 0,
+        phaseLimit: 4096,
+        seen: 0n
+    };
+}
+
+function advanceVisit() {
+    if (!visit) resetVisit();
+    if (!visit || visit.total === 0n) return null;
+
+    const hex = indexToKey(visit.next);
+    visit.next = (visit.next + visit.step) % visit.total;
+    visit.seen++;
+    visit.checksInPhase++;
+    if (visit.checksInPhase >= visit.phaseLimit) {
+        visit.step = pickStep(visit.total);
+        visit.checksInPhase = 0;
+    }
+    if (visit.seen > visit.total) return null;
+    return hex;
+}
+
+/* ---------- Workers ---------- */
+const workerSrc = document.getElementById("workerCode").textContent;
+const workerBlob = new Blob([workerSrc], { type: "text/javascript" });
+const workerUrl = URL.createObjectURL(workerBlob);
+
+const WORKER_COUNT = Math.max(2, Math.min(16, navigator.hardwareConcurrency || 4));
+const workers = [];
+const workerBusy = new Array(WORKER_COUNT).fill(false);
+const pendingManual = [];
+
+const BATCH_SIZE = 256;
+let lastBatch = null;
+let manualCounter = 0;
+let exhaustedOnce = false;
+
+function createWorkers() {
+    for (let i = 0; i < WORKER_COUNT; i++) {
+        const w = new Worker(workerUrl, { type: "module" });
+        w.onmessage = (e) => onWorkerResult(i, e.data);
+        workers.push(w);
+    }
+}
+
+function onWorkerResult(i, data) {
+    workerBusy[i] = false;
+    const { id, results } = data;
+    if (!results) return;
+
+    if (id && pendingManual.length) {
+        const idx = pendingManual.findIndex(p => p.id === id);
+        if (idx >= 0) {
+            const p = pendingManual.splice(idx, 1)[0];
+            const r = results[0];
+            p.resolve(r);
+            if (running) scheduleWorker(i);
+            return;
+        }
+    }
+
+    for (const r of results) {
+        if (r.match) {
+            matched = true;
+            running = false;
+            handleMatch(r.address, r.hex);
+            return;
+        }
+    }
+    if (results.length) lastBatch = results;
+    if (running) scheduleWorker(i);
+}
+
+function scheduleWorker(i) {
+    if (!running || workerBusy[i]) return;
+    const batch = [];
+    for (let k = 0; k < BATCH_SIZE; k++) {
+        const hex = advanceVisit();
+        if (!hex) { running = false; break; }
+        batch.push(hex);
+    }
+    if (batch.length === 0) {
+        if (!matched && !exhaustedOnce) {
+            exhaustedOnce = true;
+            statusDisplay.textContent = "Все комбинации проверены. Совпадений нет.";
+        }
+        return;
+    }
+    workerBusy[i] = true;
+    workers[i].postMessage({ id: null, batch, target: document.getElementById("targetAddress").value.trim() });
+}
+
+function computeAddressFor(hex) {
+    return new Promise((resolve, reject) => {
+        const free = workerBusy.findIndex(b => !b);
+        const idx = free >= 0 ? free : 0;
+        const id = ++manualCounter;
+        workerBusy[idx] = true;
+        pendingManual.push({ id, resolve, reject });
+        workers[idx].postMessage({ id, batch: [hex], target: null });
+    });
+}
+
+/* ---------- Поиск ---------- */
+function startSearch() {
+    if (running) return;
+
+    const target = document.getElementById("targetAddress").value.trim();
+    if (!target) {
+        statusDisplay.textContent = "Введите адрес для проверки";
+        return;
+    }
+
+    const emptyRows = blocked
+        .map((s, i) => s.size === 0 ? i + 1 : null)
+        .filter(v => v !== null);
+    if (emptyRows.length > 0) {
+        statusDisplay.innerHTML =
+            `<span class="warn">Заблокируйте символы в позициях: ${emptyRows.join(", ")}</span>`;
+        return;
+    }
+
+    matched = false;
+    exhaustedOnce = false;
+    running = true;
+    resetVisit();
+    progressStatus.textContent = "Поиск запущен…";
+    for (let i = 0; i < WORKER_COUNT; i++) {
+        workerBusy[i] = false;
+        scheduleWorker(i);
+    }
+}
+
+function stopSearch() {
+    running = false;
+    progressStatus.textContent = "Остановлено";
+}
+
+/* ---------- Модальное окно ---------- */
+function showSuccess(address, key) {
+    document.getElementById("modalAddress").textContent = address;
+    document.getElementById("modalKey").textContent = key;
+    document.getElementById("successModal").classList.add("show");
+}
+
+function handleMatch(address, key) {
+    currentAddress = address;
+    currentKey = key;
+    showSuccess(address, key);
+    statusDisplay.innerHTML = `<span class="ok">✓ Совпадение найдено!</span>`;
+    progressStatus.textContent = "Найдено совпадение — поиск остановлен.";
+    stopSearch();
+}
+
+function closeModal() {
+    document.getElementById("successModal").classList.remove("show");
+    matched = false;
+}
+
+/* ---------- Скачивание / копирование ---------- */
+function downloadResult() {
+    if (!currentAddress || !currentKey) return;
+    const content =
+`BITCOIN ADDRESS
+${currentAddress}
+
+HEX PRIVATE KEY
+${currentKey}
+
+Format: Bitcoin Legacy P2PKH
+`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "bitcoin-result.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyAddress() {
+    if (!currentAddress) return;
+    try {
+        await navigator.clipboard.writeText(currentAddress);
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "Скопировано ✓";
+        setTimeout(() => { btn.textContent = "Копировать адрес"; }, 1500);
+    } catch {
+        statusDisplay.textContent = "Не удалось скопировать адрес";
+    }
+}
+
+/* ---------- СБРОС ---------- */
+function resetKey() {
+    stopSearch();
+    stopAutoClick();
+    for (let i = 0; i < ROWS; i++) {
+        blocked[i].clear();
+        manual[i] = null;
+        currentSelection[i] = "0";
+    }
+    rebuildCache();
+    updateAllRows();
+    visit = null;
+    lastBatch = null;
+    lastSeen = 0n;
+    matched = false;
+    exhaustedOnce = false;
+    progressStatus.textContent = "Комбинаций: —";
+    currentKey = "";
+    currentAddress = "";
+    keyDisplay.textContent = "000000000000000000";
+    addressDisplay.textContent = "Ожидание...";
+    statusDisplay.textContent = "Сброшено";
+    update();
+}
+
+/* ---------- АВТОКЛИК ---------- */
+const autoBtn = document.getElementById("autoBtn");
+
+function startAutoClick() {
+    if (autoClick !== null) return;
+    matched = false;
+    closeModal();
+    autoClick = setInterval(() => randomize(), 1);
+    autoBtn.textContent = "Автоклик: ВКЛ";
+}
+
+function stopAutoClick() {
+    if (autoClick !== null) {
+        clearInterval(autoClick);
+        autoClick = null;
+    }
+    autoBtn.textContent = "Автоклик: ВЫКЛ";
+}
+
+autoBtn.addEventListener("click", () => {
+    if (autoClick !== null) stopAutoClick();
+    else startAutoClick();
+});
+
+/* ---------- Периодическое обновление UI ---------- */
+let lastTick = 0;
+let lastSeen = 0n;
+
+setInterval(() => {
+    if (!visit || !running) return;
+    const now = performance.now();
+    if (now - lastTick < 120) return;
+    lastTick = now;
+
+    const done = visit.seen;
+    const total = visit.total;
+    const speed = Number(done - lastSeen) / 0.12;
+    lastSeen = done;
+
+    progressStatus.innerHTML =
+        `Проверено: <b>${done.toString()}</b> / ${total.toString()} · ` +
+        `осталось: ${(total - done).toString()} · ` +
+        `скорость: <b>${speed.toFixed(0)}</b>/с`;
+
+    if (lastBatch && lastBatch.length) {
+        const last = lastBatch[lastBatch.length - 1];
+        if (last.hex) {
+            keyDisplay.textContent = last.hex;
+            currentKey = last.hex;
+            for (let i = 0; i < ROWS; i++) currentSelection[i] = last.hex[i];
+            updateAllRows();
+        }
+        if (last.address) {
+            addressDisplay.textContent = last.address;
+            currentAddress = last.address;
+        }
+    }
+}, 120);
+
+/* ---------- ОБРАБОТЧИКИ ---------- */
+document.getElementById("randomBtn").addEventListener("click", randomize);
+document.getElementById("randomTableBtn").addEventListener("click", randomizeTable);
+document.getElementById("startBtn").addEventListener("click", startSearch);
+document.getElementById("stopBtn").addEventListener("click", stopSearch);
+document.getElementById("resetBtn").addEventListener("click", resetKey);
+document.getElementById("copyBtn").addEventListener("click", copyAddress);
+document.getElementById("downloadBtn").addEventListener("click", downloadResult);
+document.getElementById("reloadBtn").addEventListener("click", () => {
+    stopAutoClick();
+    stopSearch();
+    location.reload();
+});
+document.getElementById("closeBtn").addEventListener("click", closeModal);
+
+// ИНИЦИАЛИЗАЦИЯ
+createWorkers();
+rebuildCache();
+updateAllRows();
+update();
+
+</script>
+
+</body>
+</html>
