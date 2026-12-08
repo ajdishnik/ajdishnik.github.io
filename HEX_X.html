@@ -21,7 +21,7 @@ body {
     margin: 0; padding: 12px; background: var(--bg); color: var(--text);
     font-family: Arial, sans-serif;
 }
-.container { max-width: 520px; margin: auto; }
+.container { max-width: 620px; margin: auto; }
 .header { text-align: center; margin-bottom: 16px; }
 .header h2 { color: var(--orange); margin: 8px 0; font-size: 23px; }
 .header p { color: var(--muted); font-size: 12px; margin: 0; }
@@ -46,7 +46,7 @@ td { padding: 0; text-align: center; }
 .hex {
     position: relative; width: 100%; aspect-ratio: 1 / 1; padding: 0;
     background: var(--cell); color: var(--text); border: 1px solid var(--border);
-    border-radius: 3px; cursor: pointer; font-size: clamp(8px, 1.8vw, 16px);
+    border-radius: 3px; cursor: pointer; font-size: clamp(8px, 1.8vw, 12px);
     transition: .12s; font-weight: 600;
 }
 .hex:hover { background: #37465d; }
@@ -737,10 +737,16 @@ document.getElementById("randomTableBtn").addEventListener("click", async () => 
     if (running) return;
 
     for (let i = 0; i < ROWS; i++) {
-        if (fixed[i]) continue; // ← зафиксированные НЕ трогаем вообще
-        const buf = new Uint8Array(1);
+        if (fixed[i]) continue; // зафиксированные не трогаем
+
+        // Выбираем 2 РАЗЛИЧНЫХ индекса из 16 без повторов
+        const buf = new Uint8Array(2);
         crypto.getRandomValues(buf);
-        selected[i] = new Set([HEX[buf[0] & 15]]);
+        let a = buf[0] & 15;
+        let b = buf[1] & 15;
+        if (b === a) b = (b + 1 + (buf[0] & 7)) & 15; // гарантируем различие
+
+        selected[i] = new Set([HEX[a], HEX[b]]);
     }
 
     rebuildCache();
@@ -761,7 +767,7 @@ document.getElementById("randomTableBtn").addEventListener("click", async () => 
     setCurrentChars(hex);
     currentKey = hex;
     addressDisplay.textContent = "считаем…";
-    statusDisplay.textContent = "Случайная генерация: считаем адрес…";
+    statusDisplay.textContent = "Случайная генерация (×2): считаем адрес…";
 
     try {
         const r = await computeAddressFor(hex);
@@ -784,6 +790,8 @@ document.getElementById("randomTableBtn").addEventListener("click", async () => 
         addressDisplay.textContent = "Ошибка генерации";
     }
 });
+
+
 document.getElementById("randomBtn").addEventListener("click", async () => {
     if (running) return;
     const total = spaceSize();
