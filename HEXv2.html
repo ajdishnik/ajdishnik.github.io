@@ -269,6 +269,7 @@ button.green { background: #173e30; color: var(--green); border: 1px solid #2454
         <div class="actions">
             <button class="action primary" id="randomBtn">Случайный ключ</button>
             <button class="action" id="randomTableBtn">Случайно по таблице</button>
+		    <button class="action" id="undoTableBtn" disabled>↶ Отменить ×2</button>
             <button class="action" id="autoBtn">Автоклик: ВЫКЛ</button>
             <button class="action" id="resetBtn">Сбросить</button>
         </div>
@@ -389,6 +390,11 @@ const ROWS = 18;
 const blocked = Array.from({ length: ROWS }, () => new Set());
 const manual = Array.from({ length: ROWS }, () => null);
 let currentSelection = Array(ROWS).fill("0");
+
+const TABLE_HISTORY_LIMIT = 50;
+const tableHistory = [];   // стек снимков до randomizeTable
+const undoTableBtn = document.getElementById("undoTableBtn");
+
 
 let cachedSizes = null;
 let cachedTotal = 0n;
@@ -564,6 +570,38 @@ function buildKeyFromSelection() {
     return currentSelection.join("");
 }
 
+
+
+function takeTableSnapshot() {
+    return {
+        blocked: blocked.map(s => new Set(s)),
+        manual: manual.slice(),
+        currentSelection: currentSelection.slice(),
+        cachedSizes,
+        cachedTotal
+    };
+}
+
+function restoreTableSnapshot(snap) {
+    for (let i = 0; i < ROWS; i++) {
+        blocked[i] = new Set(snap.blocked[i]);
+        manual[i] = snap.manual[i];
+        currentSelection[i] = snap.currentSelection[i];
+    }
+    cachedSizes = snap.cachedSizes;
+    cachedTotal = snap.cachedTotal;
+    spaceInfo.textContent = `пространство: ${cachedTotal.toString()}`;
+    updateAllRows();
+}
+
+
+function updateUndoButton() {
+    undoTableBtn.disabled = tableHistory.length === 0;
+}
+
+
+
+
 function update() {
     const hex = buildKeyFromSelection();
     keyDisplay.textContent = hex;
@@ -633,7 +671,12 @@ function randomize() {
 function randomizeTable() {
     if (running) return;
 	matched = false;  
-    for (let i = 0; i < ROWS; i++) {
+	
+	tableHistory.push(takeTableSnapshot());
+    if (tableHistory.length > TABLE_HISTORY_LIMIT) tableHistory.shift();
+    updateUndoButton();
+	
+	    for (let i = 0; i < ROWS; i++) {
         const set = blocked[i];
         if (set.size > 0) continue;
 
@@ -930,6 +973,8 @@ function resetKey() {
     lastBatch = null;
     lastSeen = 0n;
     matched = false;
+	tableHistory.length = 0;
+	updateUndoButton();
     exhaustedOnce = false;
     progressStatus.textContent = "Комбинаций: —";
     currentKey = "";
@@ -998,6 +1043,19 @@ setInterval(() => {
         }
     }
 }, 120);
+
+
+
+
+undoTableBtn.addEventListener("click", () => {
+    if (tableHistory.length === 0) return;
+    const snap = tableHistory.pop();
+    restoreTableSnapshot(snap);
+    updateUndoButton();
+    matched = false;
+    update();   // пересчитать ключ/адрес по восстановленному состоянию
+});
+
 
 /* ---------- ОБРАБОТЧИКИ ---------- */
 document.getElementById("randomBtn").addEventListener("click", randomize);
