@@ -656,6 +656,7 @@ document.getElementById("targetAddress").addEventListener("input", update);
 // СЛУЧАЙНЫЙ КЛЮЧ: по одному символу на позицию (при пустой позиции — блокируем выбранный)
 // СЛУЧАЙНЫЙ КЛЮЧ: полностью случайный ключ, blocked не трогаем
 function randomize() {
+    if (matched) { stopAutoClick(); return; }
 	matched = false;
     const rand = new Uint8Array(ROWS);
     crypto.getRandomValues(rand);
