@@ -983,16 +983,16 @@ async function sendChat() {
   renderChat();
 }
 $('sendBtn').onclick = async () => {
-  // не даём кнопке забрать фокус у textarea (клавиатура на телефоне не закроется)
   await sendChat();
   chatInput.focus({ preventScroll: true });
 };
 
-// чтобы тап/клик по кнопке не снимал фокус с textarea на мобильных
+// Не даём кнопке украсть фокус у textarea на мобильных.
+// pointerdown + preventDefault НЕ отменяет последующий click (в отличие от touchstart).
+$('sendBtn').addEventListener('pointerdown', e => e.preventDefault());
 $('sendBtn').addEventListener('mousedown', e => e.preventDefault());
-$('sendBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 
-// обработчик Enter/Escape — отдельно, один раз
+// Enter/Escape — отдельно, один раз
 chatInput.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
