@@ -370,7 +370,7 @@
   }
   .chat-input-row button {
     width: auto; margin: 0; padding: 13px 20px; border-radius: 14px;
-    font-size: 18px;
+    font-size: 18px;  touch-action: manipulation; 
   }
 
   @media (max-width: 400px) {
@@ -653,6 +653,11 @@ function findMessage(id) {
 
 function renderChat() {
   const box = $('chatBox');
+  
+  const hadFocus = document.activeElement === chatInput;
+  const selStart = chatInput.selectionStart;
+  const selEnd = chatInput.selectionEnd;
+  
   box.innerHTML = '';
   if (chat.length === 0) {
     box.innerHTML = '<div class="empty">Пока пусто.<br>Напишите первое сообщение.</div>';
@@ -714,6 +719,10 @@ function renderChat() {
     box.appendChild(el);
   });
   box.scrollTop = box.scrollHeight;
+    if (hadFocus) {
+    chatInput.focus({ preventScroll: true });
+    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+	}
 }
 
 
@@ -971,7 +980,17 @@ async function sendChat() {
   await persist();
   renderChat();
 }
-$('sendBtn').onclick = sendChat;
+$('sendBtn').onclick = async () => {
+  // не даём кнопке забрать фокус у textarea (клавиатура на телефоне не закроется)
+  await sendChat();
+  chatInput.focus({ preventScroll: true });
+};
+
+// чтобы тап/клик по кнопке не снимал фокус с textarea на мобильных
+$('sendBtn').addEventListener('mousedown', e => e.preventDefault());
+$('sendBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+
+// обработчик Enter/Escape — отдельно, один раз
 chatInput.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
