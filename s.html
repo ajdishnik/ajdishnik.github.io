@@ -688,17 +688,17 @@ function renderChat() {
 
     const reply = document.createElement('button');
     reply.className = 'act';
-    reply.textContent = 'ответ';
+    reply.textContent = '💬';
     reply.onclick = () => startReply(m.id);
 
     const edit = document.createElement('button');
     edit.className = 'act';
-    edit.textContent = 'ред.';
+    edit.textContent = '✏️';
     edit.onclick = () => editMessage(idx);
 
     const del = document.createElement('button');
     del.className = 'act del';
-    del.textContent = 'удал.';
+    del.textContent = '🗑';
     del.onclick = async () => {
       if (!confirm('Удалить сообщение?')) return;
       const removedId = chat[idx].id;
