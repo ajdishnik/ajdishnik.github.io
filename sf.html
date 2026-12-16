@@ -532,6 +532,29 @@
   text-align: center;
 }
 
+/* Разделитель дат в чате */
+.date-sep {
+  align-self: center;
+  margin: 6px 0 2px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  letter-spacing: .3px;
+  user-select: none;
+  animation: rise .25s ease;
+}
+body.light .date-sep {
+  background: #ffffff;
+  border-color: rgba(0,0,0,.08);
+}
+
+
 </style>
 </head>
 <body>
@@ -897,6 +920,42 @@ function getLastMessagePreview(chatId) {
   return last.text;
 }
 
+
+// Ключ дня для сравнения (локальная дата)
+function dayKey(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+}
+
+// Человекочитаемая дата для разделителя
+function formatDateSeparator(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  const sameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (sameDay(d, now)) return 'Сегодня';
+  if (sameDay(d, yesterday)) return 'Вчера';
+
+  const opts = { day: 'numeric', month: 'long' };
+  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('ru-RU', opts).replace(' г.', '');
+}
+
+
+
+function formatDateAbsolute(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+    .replace(' г.', '');
+}
+
+
 function formatChatTime(ts) {
   if (!ts) return '';
   const d = new Date(ts);
@@ -1100,9 +1159,12 @@ function revokeFileUrl(fileId) {
 }
 
 
-function renderMessages() {
+function renderMessages(opts = {}) {
+  const { scrollToBottom = false, focusId = null } = opts;
+
   const box = $('chatBox');
     // Освобождаем старые objectURL
+  const prevScrollTop = box.scrollTop;
 
   const hadFocus = document.activeElement === chatInput;
   const selStart = chatInput.selectionStart;
@@ -1114,6 +1176,18 @@ function renderMessages() {
     return;
   }
   chatMessages.forEach((m, idx) => {
+  
+      // --- разделитель дат ---
+    const prev = idx > 0 ? chatMessages[idx - 1] : null;
+    const curTs = m.ts || Date.now();
+    const prevTs = prev ? (prev.ts || Date.now()) : null;
+    if (!prev || dayKey(curTs) !== dayKey(prevTs)) {
+      const sep = document.createElement('div');
+      sep.className = 'date-sep';
+      sep.textContent = formatDateSeparator(curTs);
+      box.appendChild(sep);
+    }
+  
     const el = document.createElement('div');
     el.className = 'msg';
     el.dataset.id = m.id;
@@ -1208,13 +1282,32 @@ function renderMessages() {
     el.appendChild(metaEl);
     box.appendChild(el);
   });
-  box.scrollTop = box.scrollHeight;
-
+  
+    // 👇👇👇 ВСТАВИТЬ СЮДА 👇👇👇
+  if (scrollToBottom) {
+    box.scrollTop = box.scrollHeight;
+  } else if (focusId) {
+    const el = box.querySelector(`.msg[data-id="${focusId}"]`);
+    if (el) {
+      el.scrollIntoView({ block: 'center' });
+    } else {
+      box.scrollTop = prevScrollTop;
+    }
+  } else {
+    box.scrollTop = prevScrollTop;
+  }
+  // 👆👆👆 КОНЕЦ ВСТАВКИ 👆👆👆
+  
+  
+  
+    // и только ПОСЛЕ этого — восстановление фокуса:
   if (hadFocus) {
     chatInput.focus({ preventScroll: true });
     try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
   }
 }
+  
+
 
 function openMessageMenu(e, m, idx) {
   const items = [
@@ -1256,7 +1349,9 @@ function editMessage(idx) {
   const trimmed = nv.trim();
   if (!trimmed) return;
   m.text = trimmed;
-  persistMeta().then(renderMessages);
+  const chat = meta.chats.find(c => c.id === activeChatId);
+  if (chat) chat.updatedAt = Date.now();
+  persistMeta().then(() => renderMessages({ focusId: m.id }));
 }
 
 function appendLinkified(container, text) {
@@ -1517,22 +1612,34 @@ $('chatMenuBtn').onclick = (e) => {
       await persistMeta();
     }},
     { label: '📋 Скопировать чат', fn: () => {
-      if (!chatMessages || chatMessages.length === 0) { alert('Чат пуст'); return; }
-      const lines = [];
-      chatMessages.forEach(m => {
-        if (m.replyToId) {
-          const p = findMessage(m.replyToId);
-          if (p) {
-            const base = p.text || '📎 Файл';
-            lines.push('> ↪ ' + (base.length > 50 ? base.slice(0, 50) + '…' : base));
-          }
-        }
-        let line = `[${m.time || ''}] ${m.text || ''}`;
-        if (m.fileId && meta.files[m.fileId]) line += ` 📎 ${meta.files[m.fileId].name}`;
-        lines.push(line);
-      });
-      copyText(lines.join('\n')).then(() => alert('Чат скопирован'));
-    }},
+  if (!chatMessages || chatMessages.length === 0) { alert('Чат пуст'); return; }
+  const lines = [];
+  let lastDay = null;
+
+  chatMessages.forEach(m => {
+    // --- разделитель даты ---
+    const curTs = m.ts || Date.now();
+    const curDay = dayKey(curTs);
+    if (curDay !== lastDay) {
+      if (lines.length) lines.push('');           // пустая строка перед новым днём
+      lines.push('—— ' + formatDateAbsolute(curTs) + ' ——');
+      lastDay = curDay;
+    }
+
+    if (m.replyToId) {
+      const p = findMessage(m.replyToId);
+      if (p) {
+        const base = p.text || '📎 Файл';
+        lines.push('> ↪ ' + (base.length > 50 ? base.slice(0, 50) + '…' : base));
+      }
+    }
+    let line = `[${m.time || ''}] ${m.text || ''}`;
+    if (m.fileId && meta.files[m.fileId]) line += ` 📎 ${meta.files[m.fileId].name}`;
+    lines.push(line);
+  });
+
+  copyText(lines.join('\n')).then(() => alert('Чат скопирован'));
+}},
     { label: '🧹 Очистить чат', danger: true, fn: async () => {
       if (!confirm('Очистить все сообщения в этом чате?')) return;
       const msgs = meta.messages[activeChatId] || [];
@@ -1547,7 +1654,7 @@ $('chatMenuBtn').onclick = (e) => {
       chatMessages = meta.messages[activeChatId];
       await persistMeta();
       renderPinBar();
-      renderMessages();
+	  renderMessages({ scrollToBottom: true });
     }},
     { label: '🗑 Удалить чат', danger: true, fn: async () => {
       if (!confirm(`Удалить чат «${chat.title}»?`)) return;
@@ -1629,7 +1736,6 @@ async function createChat() {
   meta.chats.push(chat);
   meta.messages[chat.id] = [];
   await persistMeta();
-  renderChatList();
   openChat(chat.id);
 }
 
@@ -1707,6 +1813,7 @@ $('addBtn').onclick = async () => {
   $('newSecret').value = '';
   await persistMeta();
   renderSecrets();
+
 };
 $('newSecret').addEventListener('keydown', e => { if (e.key === 'Enter') $('addBtn').click(); });
 
