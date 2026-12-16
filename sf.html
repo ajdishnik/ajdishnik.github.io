@@ -1012,6 +1012,8 @@ function openChat(chatId) {
   $('chatsListView').classList.add('hidden');
   $('chatView').classList.remove('hidden');
   $('chatTitle').textContent = chat.title;
+  
+  showFab(false);              // ← скрыть «+» внутри чата
 
   renderPinBar();
   renderMessages();
@@ -1024,6 +1026,9 @@ function backToList() {
   hideReplyPreview();
   $('chatView').classList.add('hidden');
   $('chatsListView').classList.remove('hidden');
+  
+  showFab(true);               // ← показать «+» в списке чатов
+  
   renderChatList();
 }
 
