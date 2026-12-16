@@ -1114,7 +1114,7 @@ function openChat(chatId) {
   showFab(false);              // ← скрыть «+» внутри чата
 
   renderPinBar();
-  renderMessages();
+  renderMessages({ scrollToBottom: true });
 }
 
 function backToList() {
@@ -1607,7 +1607,7 @@ async function attachFile(file) {
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (chat) chat.updatedAt = now.getTime();
   await persistMeta();
-  renderMessages();
+  renderMessages({ scrollToBottom: true });
   renderChatListIfVisible();
 }
 
@@ -1664,7 +1664,7 @@ async function sendChat() {
   autoResizeChat();
   hideReplyPreview();
   await persistMeta();
-  renderMessages();
+  renderMessages({ scrollToBottom: true });
 }
 
 $('sendBtn').onclick = async () => {
