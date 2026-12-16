@@ -472,6 +472,45 @@
     background: rgba(255,255,255,.12); color: #fff; border: none; font-size: 18px;
   }
 
+/* Универсальный просмотрщик (медиа, pdf, текст) */
+.img-viewer video,
+.img-viewer audio {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  outline: none;
+}
+.img-viewer audio {
+  width: min(520px, 90vw);
+}
+.img-viewer iframe {
+  width: min(900px, 92vw);
+  height: min(80vh, 900px);
+  border: none;
+  border-radius: 10px;
+  background: #fff;
+}
+.img-viewer pre.viewer-text {
+  max-width: min(900px, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  margin: 0;
+  padding: 16px;
+  background: #0d0d1a;
+  color: #eceaf5;
+  border-radius: 10px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+body.light .img-viewer pre.viewer-text {
+  background: #ffffff;
+  color: #1b1b1f;
+}
+
+
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
     h1 { font-size: 21px; }
@@ -1388,7 +1427,7 @@ function renderFileCard(fileId) {
 
   const icon = document.createElement('div');
   icon.className = 'fc-icon';
-  icon.textContent = f.type && f.type.startsWith('image/') ? '🖼' : '📄';
+  icon.textContent = fileIcon(f);
 
   const body = document.createElement('div');
   body.className = 'fc-body';
@@ -1437,7 +1476,38 @@ async function fillImagePreview(wrap, fileId) {
 }
 
 
+function getViewKind(f) {
+  const t = (f.type || '').toLowerCase();
+  const name = (f.name || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
 
+  if (t.startsWith('image/')) return 'image';
+  if (t.startsWith('video/')) return 'video';
+  if (t.startsWith('audio/')) return 'audio';
+  if (t === 'application/pdf' || ext === 'pdf') return 'pdf';
+
+  if (
+    t.startsWith('text/') ||
+    ['txt','md','log','csv','json','xml','html','css','js','ts','yaml','yml','ini','conf'].includes(ext)
+  ) return 'text';
+
+  if (ext === 'svg') return 'image';
+  return 'other';
+}
+
+function fileIcon(f) {
+  const k = getViewKind(f);
+  return { image:'🖼', video:'🎬', audio:'🎵', pdf:'📕', text:'📄', other:'📎' }[k] || '📄';
+}
+
+function downloadUrl(url, name) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
 
 function formatBytes(b) {
   if (b < 1024) return b + ' Б';
@@ -1460,34 +1530,61 @@ async function openFile(fileId) {
       imgUrlCache.set(fileId, url);
     }
 
-    if (f.type && f.type.startsWith('image/')) {
-      showImageViewer(url);
-    } else {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = f.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      // URL не отзываем — живёт в кэше до удаления файла
-    }
+    const kind = getViewKind(f);
+    if (kind === 'image') return showImageViewer(url);
+    if (kind === 'video') return showMediaViewer(url, 'video');
+    if (kind === 'audio') return showMediaViewer(url, 'audio');
+    if (kind === 'pdf')   return showPdfViewer(url);
+    if (kind === 'text')  return showTextViewer(url);
+
+    downloadUrl(url, f.name);
   } catch (e) {
     alert('Ошибка расшифровки файла: ' + e.message);
   }
 }
 
-function showImageViewer(url) {
+function showViewer(buildContent) {
   const v = document.createElement('div');
   v.className = 'img-viewer';
-  const img = document.createElement('img');
-  img.src = url;
+
   const close = document.createElement('button');
   close.className = 'close';
   close.textContent = '✕';
-  close.onclick = () => { v.remove(); };
-  v.onclick = (e) => { if (e.target === v) { v.remove(); } };
-  v.append(img, close);
+  close.onclick = () => v.remove();
+
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  v.append(buildContent(), close);
   document.body.appendChild(v);
+  return v;
+}
+
+function showImageViewer(url) {
+  const img = document.createElement('img');
+  img.src = url;
+  showViewer(() => img);
+}
+
+function showMediaViewer(url, tag) {
+  const el = document.createElement(tag);
+  el.src = url;
+  el.controls = true;
+  if (tag === 'video') el.playsInline = true;
+  showViewer(() => el);
+}
+
+function showPdfViewer(url) {
+  const iframe = document.createElement('iframe');
+  iframe.src = url;
+  showViewer(() => iframe);
+}
+
+async function showTextViewer(url) {
+  const res = await fetch(url);
+  const text = await res.text();
+  const pre = document.createElement('pre');
+  pre.className = 'viewer-text';
+  pre.textContent = text;
+  showViewer(() => pre);
 }
 
 async function attachFile(file) {
