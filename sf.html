@@ -478,6 +478,60 @@
     .card { padding: 16px; }
     .clock .time { font-size: 18px; }
   }
+
+.msg .meta button.act,
+.msg .meta .act {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 2px 4px !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  background: transparent !important;
+  color: var(--dim) !important;
+  border: none !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: color .2s, transform .15s;
+}
+.msg .meta button.act:hover,
+.msg .meta .act:hover {
+  color: var(--accent) !important;
+  filter: none !important;
+  transform: scale(1.15);
+  box-shadow: none !important;
+}
+.msg .meta button.act.del:hover,
+.msg .meta .act.del:hover { color: var(--danger) !important; }
+.msg .meta button.act.pinned,
+.msg .meta .act.pinned { color: var(--accent) !important; }
+
+	.img-preview {
+  margin-top: 6px;
+  max-width: 320px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color .2s, transform .15s;
+}
+.img-preview:hover { border-color: var(--border-focus); transform: scale(1.01); }
+.img-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  width: auto;
+  height: auto;
+}
+.img-preview .img-placeholder {
+  padding: 18px 12px;
+  font-size: 12px;
+  color: var(--dim);
+  text-align: center;
+}
+
 </style>
 </head>
 <body>
@@ -1032,6 +1086,10 @@ function findMessage(id) {
 
 function renderMessages() {
   const box = $('chatBox');
+    // Освобождаем старые objectURL
+  box.querySelectorAll('.img-preview[data-url]').forEach(el => {
+    try { URL.revokeObjectURL(el.dataset.url); } catch {}
+  });
   const hadFocus = document.activeElement === chatInput;
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
@@ -1068,32 +1126,71 @@ function renderMessages() {
     }
 
     if (m.fileId && meta.files[m.fileId]) {
-      el.appendChild(renderFileCard(m.fileId));
+      const f = meta.files[m.fileId];
+      if (f.type && f.type.startsWith('image/')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'img-preview';
+        wrap.dataset.fileId = m.fileId;
+        const ph = document.createElement('div');
+        ph.className = 'img-placeholder';
+        ph.textContent = '🖼 загрузка…';
+        wrap.appendChild(ph);
+        el.appendChild(wrap);
+        fillImagePreview(wrap, m.fileId);
+      } else {
+        el.appendChild(renderFileCard(m.fileId));
+      }
     }
 
-    const metaEl = document.createElement('div');
+        const metaEl = document.createElement('div');
     metaEl.className = 'meta';
+
     const time = document.createElement('span');
     time.textContent = m.time || '';
     metaEl.appendChild(time);
+
     if (m.pinned) {
       const pin = document.createElement('span');
       pin.className = 'pin-mark';
       pin.textContent = '📌';
       metaEl.appendChild(pin);
     }
+
+    const act = (label, title, fn, cls) => {
+      const b = document.createElement('button');
+      b.className = 'act' + (cls ? ' ' + cls : '');
+      b.textContent = label;
+      b.title = title;
+      b.onclick = (e) => { e.stopPropagation(); fn(); };
+      return b;
+    };
+
+    metaEl.appendChild(act('💬', 'Ответить', () => startReply(m.id)));
+    metaEl.appendChild(act('✏️', 'Редактировать', () => editMessage(idx)));
+    metaEl.appendChild(act('📌', m.pinned ? 'Открепить' : 'Закрепить', async () => {
+      m.pinned = !m.pinned;
+      await persistMeta();
+      renderPinBar();
+      renderMessages();
+    }, m.pinned ? 'pinned' : ''));
+    metaEl.appendChild(act('🗑', 'Удалить', async () => {
+      if (!confirm('Удалить сообщение?')) return;
+      const removedId = m.id;
+      if (m.fileId) {
+        delete meta.files[m.fileId];
+        try { await idbDel('files', m.fileId); } catch {}
+      }
+      chatMessages.splice(idx, 1);
+      chatMessages.forEach(x => { if (x.replyToId === removedId) delete x.replyToId; });
+      if (replyToId === removedId) hideReplyPreview();
+      const chat = meta.chats.find(c => c.id === activeChatId);
+      if (chat) chat.updatedAt = Date.now();
+      await persistMeta();
+      renderPinBar();
+      renderMessages();
+    }, 'del'));
+
     el.appendChild(metaEl);
-
-    // Действия — по долгому тапу / правому клику
-    el.oncontextmenu = (e) => { e.preventDefault(); openMessageMenu(e, m, idx); };
-    el.addEventListener('pointerdown', (e) => {
-      const timer = setTimeout(() => openMessageMenu(e, m, idx), 500);
-      const clear = () => { clearTimeout(timer); el.removeEventListener('pointerup', clear); el.removeEventListener('pointercancel', clear); el.removeEventListener('pointermove', clear); };
-      el.addEventListener('pointerup', clear);
-      el.addEventListener('pointercancel', clear);
-      el.addEventListener('pointermove', clear);
-    });
-
     box.appendChild(el);
   });
   box.scrollTop = box.scrollHeight;
@@ -1197,6 +1294,35 @@ function renderFileCard(fileId) {
   card.onclick = () => openFile(fileId);
   return card;
 }
+
+
+async function fillImagePreview(wrap, fileId) {
+  const f = meta.files[fileId];
+  const ph = wrap.querySelector('.img-placeholder');
+  if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
+  try {
+    const payload = await idbGet('files', fileId);
+    if (!payload) throw new Error('no payload');
+    const buf = await decryptBytes(masterKey, payload);
+    const blob = new Blob([buf], { type: f.type });
+    const url = URL.createObjectURL(blob);
+    wrap.dataset.url = url;
+
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = f.name;
+    img.loading = 'lazy';
+    img.onclick = () => showImageViewer(url);
+    img.onload = () => { if (ph) ph.remove(); };
+    img.onerror = () => { if (ph) ph.textContent = '⚠️ не удалось'; };
+    wrap.appendChild(img);
+  } catch (e) {
+    if (ph) ph.textContent = '⚠️ ошибка расшифровки';
+  }
+}
+
+
+
 
 function formatBytes(b) {
   if (b < 1024) return b + ' Б';
@@ -1435,10 +1561,15 @@ function showCtxMenu(e, items) {
   ctxMenuEl = menu;
 
   setTimeout(() => {
-    document.addEventListener('pointerdown', hideCtxMenu, { once: true });
-    document.addEventListener('contextmenu', (ev) => {
-      if (!menu.contains(ev.target)) hideCtxMenu();
-    }, { once: true });
+    const outside = (ev) => {
+      if (!menu.contains(ev.target)) {
+        hideCtxMenu();
+        document.removeEventListener('pointerdown', outside);
+        document.removeEventListener('contextmenu', outside);
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('contextmenu', outside);
   }, 0);
 }
 
