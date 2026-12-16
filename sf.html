@@ -650,6 +650,7 @@ let meta = null;            // { secrets, chats, messages, files }
 let activeChatId = null;    // id открытого чата
 let chatMessages = null;    // массив сообщений активного чата (расшифрован)
 let chatCache = new Map();  // id -> массив сообщений (лёгкий кэш для превью)
+let imgUrlCache = new Map();  // fileId -> objectURL
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';      // 'date' | 'name'
@@ -986,6 +987,7 @@ async function deleteChat(chatId) {
   for (const m of msgs) {
     if (m.fileId) {
       delete meta.files[m.fileId];
+	  revokeFileUrl(m.fileId);           // ← добавить
       try { await idbDel('files', m.fileId); } catch {}
     }
   }
@@ -1084,12 +1086,19 @@ function findMessage(id) {
   return chatMessages ? chatMessages.find(m => m.id === id) : null;
 }
 
+function revokeFileUrl(fileId) {
+  const url = imgUrlCache.get(fileId);
+  if (url) {
+    try { URL.revokeObjectURL(url); } catch {}
+    imgUrlCache.delete(fileId);
+  }
+}
+
+
 function renderMessages() {
   const box = $('chatBox');
     // Освобождаем старые objectURL
-  box.querySelectorAll('.img-preview[data-url]').forEach(el => {
-    try { URL.revokeObjectURL(el.dataset.url); } catch {}
-  });
+
   const hadFocus = document.activeElement === chatInput;
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
@@ -1178,6 +1187,7 @@ function renderMessages() {
       const removedId = m.id;
       if (m.fileId) {
         delete meta.files[m.fileId];
+		revokeFileUrl(m.fileId); 
         try { await idbDel('files', m.fileId); } catch {}
       }
       chatMessages.splice(idx, 1);
@@ -1217,6 +1227,7 @@ function openMessageMenu(e, m, idx) {
       // Если есть прикреплённый файл — удалим
       if (m.fileId) {
         delete meta.files[m.fileId];
+		revokeFileUrl(m.fileId); 
         try { await idbDel('files', m.fileId); } catch {}
       }
       chatMessages.splice(idx, 1);
@@ -1301,11 +1312,15 @@ async function fillImagePreview(wrap, fileId) {
   const ph = wrap.querySelector('.img-placeholder');
   if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
   try {
-    const payload = await idbGet('files', fileId);
-    if (!payload) throw new Error('no payload');
-    const buf = await decryptBytes(masterKey, payload);
-    const blob = new Blob([buf], { type: f.type });
-    const url = URL.createObjectURL(blob);
+    let url = imgUrlCache.get(fileId);
+    if (!url) {
+      const payload = await idbGet('files', fileId);
+      if (!payload) throw new Error('no payload');
+      const buf = await decryptBytes(masterKey, payload);
+      const blob = new Blob([buf], { type: f.type });
+      url = URL.createObjectURL(blob);
+      imgUrlCache.set(fileId, url);
+    }
     wrap.dataset.url = url;
 
     const img = document.createElement('img');
@@ -1335,11 +1350,15 @@ async function openFile(fileId) {
   const f = meta.files[fileId];
   if (!f) return;
   try {
-    const payload = await idbGet('files', fileId);
-    if (!payload) { alert('Файл не найден'); return; }
-    const buf = await decryptBytes(masterKey, payload);
-    const blob = new Blob([buf], { type: f.type || 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
+    let url = imgUrlCache.get(fileId);
+    if (!url) {
+      const payload = await idbGet('files', fileId);
+      if (!payload) { alert('Файл не найден'); return; }
+      const buf = await decryptBytes(masterKey, payload);
+      const blob = new Blob([buf], { type: f.type || 'application/octet-stream' });
+      url = URL.createObjectURL(blob);
+      imgUrlCache.set(fileId, url);
+    }
 
     if (f.type && f.type.startsWith('image/')) {
       showImageViewer(url);
@@ -1350,7 +1369,7 @@ async function openFile(fileId) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      // URL не отзываем — живёт в кэше до удаления файла
     }
   } catch (e) {
     alert('Ошибка расшифровки файла: ' + e.message);
@@ -1365,8 +1384,8 @@ function showImageViewer(url) {
   const close = document.createElement('button');
   close.className = 'close';
   close.textContent = '✕';
-  close.onclick = () => { v.remove(); URL.revokeObjectURL(url); };
-  v.onclick = (e) => { if (e.target === v) { v.remove(); URL.revokeObjectURL(url); } };
+  close.onclick = () => { v.remove(); };
+  v.onclick = (e) => { if (e.target === v) { v.remove(); } };
   v.append(img, close);
   document.body.appendChild(v);
 }
@@ -1515,6 +1534,7 @@ $('chatMenuBtn').onclick = (e) => {
       for (const m of msgs) {
         if (m.fileId) {
           delete meta.files[m.fileId];
+		  revokeFileUrl(m.fileId); 
           try { await idbDel('files', m.fileId); } catch {}
         }
       }
@@ -1708,6 +1728,10 @@ async function wipeAll(reason = '') {
   localStorage.removeItem(LS_ATTEMPTS);
   masterKey = null; salt = null; wipeSalt = null;
   meta = null; activeChatId = null; chatMessages = null; chatCache.clear();
+  for (const url of imgUrlCache.values()) {
+  try { URL.revokeObjectURL(url); } catch {}
+}
+imgUrlCache.clear();
   visibleSecretIds.clear(); replyToId = null;
   showFab(false);
   renderScreen('setup');
@@ -1803,6 +1827,10 @@ $('lockBtn').onclick = () => {
   activeChatId = null;
   chatMessages = null;
   chatCache.clear();
+  for (const url of imgUrlCache.values()) {
+  try { URL.revokeObjectURL(url); } catch {}
+}
+imgUrlCache.clear();
   visibleSecretIds.clear();
   replyToId = null;
   showFab(false);
@@ -1827,6 +1855,10 @@ window.addEventListener('pagehide', () => {
   meta = null;
   chatMessages = null;
   chatCache.clear();
+  for (const url of imgUrlCache.values()) {
+  try { URL.revokeObjectURL(url); } catch {}
+}
+imgUrlCache.clear();
 });
 
 // ============ Запуск ============
