@@ -668,6 +668,91 @@ body.light .date-sep {
   border-radius: 11px;
 }
 
+
+
+/* Модальный редактор */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: fadeIn .18s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  width: min(560px, 100%);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 18px;
+  animation: rise .25s cubic-bezier(.22,1,.36,1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modal-title::before {
+  content: '';
+  width: 4px;
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+}
+.modal textarea {
+  width: 100%;
+  min-height: 120px;
+  max-height: 55vh;
+  resize: vertical;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--card2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  font-family: inherit;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.modal textarea:focus {
+  border-color: var(--accent);
+  background: var(--card2-hover);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.modal-actions button {
+  width: auto;
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+}
+.modal-actions button.secondary { margin: 0; }
+
+
+
+
+
 </style>
 </head>
 <body>
@@ -1003,6 +1088,78 @@ function renderSecrets() {
   });
 }
 
+
+
+/**
+ * Универсальный редактор текста.
+ * Возвращает Promise<string|null> — строку при сохранении, null при отмене.
+ */
+function openEditor({ title = 'Редактировать', value = '', saveLabel = 'Сохранить' } = {}) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'modal-title';
+    titleEl.textContent = title;
+
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.placeholder = 'Введите текст… (Enter — новая строка)';
+    ta.spellcheck = false;
+
+    const actions = document.createElement('div');
+    actions.className = 'modal-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'secondary';
+    cancelBtn.textContent = 'Отмена';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.textContent = saveLabel;
+
+    actions.append(cancelBtn, saveBtn);
+    modal.append(titleEl, ta, actions);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+
+    // автофокус и курсор в конец
+    requestAnimationFrame(() => {
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+
+    const close = (result) => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+
+    const save = () => close(ta.value);
+    const cancel = () => close(null);
+
+    const onKey = (e) => {
+      // Ctrl/Cmd+Enter — сохранить; Escape — отмена
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        save();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      }
+    };
+
+    saveBtn.onclick = save;
+    cancelBtn.onclick = cancel;
+    overlay.onclick = (e) => { if (e.target === overlay) cancel(); };
+    document.addEventListener('keydown', onKey);
+  });
+}
+
+
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
   catch {
@@ -1137,14 +1294,14 @@ function openChatMenu(e, chat) {
       renderChatList();
     }},
     { label: '✏️ Переименовать', fn: async () => {
-      const nv = prompt('Название чата:', chat.title);
-      if (nv === null) return;
-      const t = nv.trim();
-      if (!t) return;
-      chat.title = t;
-      await persistMeta();
-      renderChatList();
-    }},
+  const nv = await openEditor({ title: 'Название чата', value: chat.title });
+  if (nv === null) return;
+  const t = nv.trim();
+  if (!t) return;
+  chat.title = t;
+  await persistMeta();
+  renderChatList();
+}},
     { label: '🗑 Удалить чат', danger: true, fn: async () => {
       if (!confirm(`Удалить чат «${chat.title}» со всеми сообщениями?`)) return;
       await deleteChat(chat.id);
@@ -1454,10 +1611,10 @@ function openMessageMenu(e, m, idx) {
   showCtxMenu(e, items);
 }
 
-function editMessage(idx) {
+async function editMessage(idx) {
   const m = chatMessages[idx];
   if (!m) return;
-  const nv = prompt('Редактировать сообщение:', m.text || '');
+  const nv = await openEditor({ title: 'Редактировать сообщение', value: m.text || '' });
   if (nv === null) return;
   const trimmed = nv.trim();
   if (!trimmed) return;
@@ -1769,15 +1926,15 @@ $('chatMenuBtn').onclick = (e) => {
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (!chat) return;
   const items = [
-    { label: '✏️ Переименовать', fn: async () => {
-      const nv = prompt('Название чата:', chat.title);
-      if (nv === null) return;
-      const t = nv.trim();
-      if (!t) return;
-      chat.title = t;
-      $('chatTitle').textContent = t;
-      await persistMeta();
-    }},
+{ label: '✏️ Переименовать', fn: async () => {
+  const nv = await openEditor({ title: 'Название чата', value: chat.title });
+  if (nv === null) return;
+  const t = nv.trim();
+  if (!t) return;
+  chat.title = t;
+  $('chatTitle').textContent = t;
+  await persistMeta();
+}},
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', fn: async () => {
       chat.pinned = !chat.pinned;
       await persistMeta();
@@ -1893,7 +2050,7 @@ function showFab(show) {
 }
 
 async function createChat() {
-  const title = prompt('Название чата:', 'Новый чат');
+  const title = await openEditor({ title: 'Новый чат', value: 'Новый чат' });
   if (title === null) return;
   const t = title.trim() || 'Новый чат';
   const now = Date.now();
