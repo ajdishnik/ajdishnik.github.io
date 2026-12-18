@@ -1859,6 +1859,20 @@ function startReply(id) {
   preview.style.display = 'block';
   chatInput.focus();
 }
+
+
+function blurActiveInput() {
+  const el = document.activeElement;
+  if (!el) return;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable) {
+    el.blur();
+    // На iOS иногда нужно «уронить» фокус принудительно:
+    try { el.setSelectionRange(0, 0); } catch {}
+  }
+}
+
+
 function hideReplyPreview() {
   replyToId = null;
   $('replyPreview').style.display = 'none';
@@ -2153,6 +2167,10 @@ function updateAttemptsHint() {
     : 'Хранилище будет стёрто при следующей ошибке';
 }
 
+
+
+
+
 async function init() {
   const savedTheme = localStorage.getItem(LS_THEME);
   applyTheme(savedTheme !== 'light');
@@ -2298,8 +2316,35 @@ window.addEventListener('pagehide', () => {
   for (const url of imgUrlCache.values()) {
   try { URL.revokeObjectURL(url); } catch {}
 }
+
 imgUrlCache.clear();
 });
+
+
+// ============ Скрытие клавиатуры при тапе вне полей ============
+function blurActiveInput() {
+  const el = document.activeElement;
+  if (!el) return;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable) {
+    el.blur();
+    try { el.setSelectionRange(0, 0); } catch {}
+  }
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target;
+  const isField = t.closest('input, textarea, [contenteditable="true"]');
+  if (isField) return;
+
+  const inInputRow = t.closest('.chat-input-row');
+  if (inInputRow && t.closest('button')) return;
+
+  blurActiveInput();
+}, { passive: true });
+
+// ============ Запуск ============
+init();
 
 // ============ Запуск ============
 init();
