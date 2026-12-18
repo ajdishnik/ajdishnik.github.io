@@ -855,7 +855,7 @@ body.light .date-sep {
 <div class="wrap">
   <div class="brand">
     <div class="brand-mark">🔒</div>
-    <h1>Vault</h1>
+    <h1>Vault1</h1>
   </div>
 
   <div id="setup" class="card hidden">
@@ -1362,22 +1362,12 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
       ta.setSelectionRange(ta.value.length, ta.value.length);
     });
 
-    const close = (result) => {
-      // 1. Снимаем фокус с textarea модалки
-      ta.blur();
-      // 2. Уводим фокус на sink, чтобы браузер не вернул его на chatInput
-      const sink = document.createElement('div');
-      sink.tabIndex = -1;
-      sink.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
-      document.body.appendChild(sink);
-      sink.focus();
-      // 3. Удаляем overlay — браузеру некуда возвращать фокус, кроме sink
-      overlay.remove();
-      // 4. Убираем sink в следующем тике
-      setTimeout(() => sink.remove(), 0);
-      document.removeEventListener('keydown', onKey);
-      resolve(result);
-    };
+	const close = (result) => {
+	  ta.blur();
+	  overlay.remove();
+	  document.removeEventListener('keydown', onKey);
+	  resolve(result);
+	};
 
     const save = () => close(ta.value);
     const cancel = () => close(null);
@@ -1817,7 +1807,7 @@ function renderMessages(opts = {}) {
 async function editMessage(idx) {
   const m = chatMessages[idx];
   if (!m) return;
-  chatInput.blur();
+  chatInput.blur();                       // оставить — это до открытия модалки
   const nv = await openEditor({ title: 'Редактировать сообщение', value: m.text || '' });
   if (nv === null) return;
   const trimmed = nv.trim();
@@ -1827,7 +1817,7 @@ async function editMessage(idx) {
   if (chat) chat.updatedAt = Date.now();
   await persistMeta();
   renderMessages({ focusId: m.id });
-  chatInput.blur();
+  // chatInput.blur();   ← УДАЛИТЬ ЭТУ СТРОКУ
 }
 
 function appendLinkified(container, text) {
