@@ -1347,6 +1347,13 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
     actions.append(cancelBtn, saveBtn);
     modal.append(titleEl, ta, actions);
     overlay.appendChild(modal);
+	
+	// снимаем фокус с поля ввода чата, чтобы после закрытия модалки
+// клавиатура не всплыла обратно
+if (document.activeElement && document.activeElement.blur) {
+  document.activeElement.blur();
+}
+document.body.appendChild(overlay);
     document.body.appendChild(overlay);
 
     // автофокус и курсор в конец
@@ -1355,12 +1362,16 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
       ta.setSelectionRange(ta.value.length, ta.value.length);
     });
 
-    const close = (result) => {
+	const close = (result) => {
 	  ta.blur();
-      overlay.remove();
-      document.removeEventListener('keydown', onKey);
-      resolve(result);
-    };
+	  // снимаем фокус со всего, что могло остаться
+	  if (document.activeElement && document.activeElement.blur) {
+		document.activeElement.blur();
+	  }
+	  overlay.remove();
+	  document.removeEventListener('keydown', onKey);
+	  resolve(result);
+	};
 
     const save = () => close(ta.value);
     const cancel = () => close(null);
@@ -1663,10 +1674,11 @@ function renderMessages(opts = {}) {
   const hadFocus = document.activeElement === chatInput;
   
 	  // и только ПОСЛЕ этого — восстановление фокуса:
-	if (hadFocus && !focusId) {
-	  chatInput.focus({ preventScroll: true });
-	  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
-	}
+  // и только ПОСЛЕ этого — восстановление фокуса:
+  if (hadFocus && !focusId) {
+    chatInput.focus({ preventScroll: true });
+    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+  }
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
 
@@ -1801,12 +1813,7 @@ function renderMessages(opts = {}) {
   // 👆👆👆 КОНЕЦ ВСТАВКИ 👆👆👆
   
   
-  
-    // и только ПОСЛЕ этого — восстановление фокуса:
-  if (hadFocus) {
-    chatInput.focus({ preventScroll: true });
-    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
-  }
+
 }
   
 
@@ -1814,7 +1821,6 @@ function renderMessages(opts = {}) {
 async function editMessage(idx) {
   const m = chatMessages[idx];
   if (!m) return;
-  // снимаем фокус с поля ввода, чтобы клавиатура не всплыла после закрытия модалки
   chatInput.blur();
   const nv = await openEditor({ title: 'Редактировать сообщение', value: m.text || '' });
   if (nv === null) return;
@@ -1825,6 +1831,8 @@ async function editMessage(idx) {
   if (chat) chat.updatedAt = Date.now();
   await persistMeta();
   renderMessages({ focusId: m.id });
+  // гарантированно убираем фокус, чтобы клавиатура не всплыла
+  chatInput.blur();
 }
 
 function appendLinkified(container, text) {
