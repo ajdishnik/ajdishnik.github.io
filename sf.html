@@ -1356,7 +1356,6 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
     });
 
     const close = (result) => {
-      ta.blur();
       overlay.remove();
       document.removeEventListener('keydown', onKey);
       resolve(result);
@@ -1654,18 +1653,19 @@ function revokeFileUrl(fileId) {
 
 
 function renderMessages(opts = {}) {
-  const { scrollToBottom = false, focusId = null, noRefocus = false } = opts;
-  
+  const { scrollToBottom = false, focusId = null } = opts;
+
   const box = $('chatBox');
     // Освобождаем старые objectURL
   const prevScrollTop = box.scrollTop;
 
   const hadFocus = document.activeElement === chatInput;
   
-  if (hadFocus && !noRefocus) {
-  chatInput.focus({ preventScroll: true });
-  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}}
-  
+	  // и только ПОСЛЕ этого — восстановление фокуса:
+	if (hadFocus && !focusId) {
+	  chatInput.focus({ preventScroll: true });
+	  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+	}
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
 
@@ -1813,6 +1813,8 @@ function renderMessages(opts = {}) {
 async function editMessage(idx) {
   const m = chatMessages[idx];
   if (!m) return;
+  // снимаем фокус с поля ввода, чтобы клавиатура не всплыла после закрытия модалки
+  chatInput.blur();
   const nv = await openEditor({ title: 'Редактировать сообщение', value: m.text || '' });
   if (nv === null) return;
   const trimmed = nv.trim();
@@ -1820,7 +1822,8 @@ async function editMessage(idx) {
   m.text = trimmed;
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (chat) chat.updatedAt = Date.now();
-  persistMeta().then(() => renderMessages({ focusId: m.id, noRefocus: true }));
+  await persistMeta();
+  renderMessages({ focusId: m.id });
 }
 
 function appendLinkified(container, text) {
