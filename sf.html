@@ -1656,16 +1656,16 @@ function revokeFileUrl(fileId) {
 function renderMessages(opts = {}) {
   const { scrollToBottom = false, focusId = null, noRefocus = false } = opts;
   
-if (hadFocus && !noRefocus) {
-  chatInput.focus({ preventScroll: true });
-  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}}
-  
-  
   const box = $('chatBox');
     // Освобождаем старые objectURL
   const prevScrollTop = box.scrollTop;
 
   const hadFocus = document.activeElement === chatInput;
+  
+  if (hadFocus && !noRefocus) {
+  chatInput.focus({ preventScroll: true });
+  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}}
+  
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
 
