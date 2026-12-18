@@ -855,7 +855,7 @@ body.light .date-sep {
 <div class="wrap">
   <div class="brand">
     <div class="brand-mark">🔒</div>
-    <h1>Vault1</h1>
+    <h1>Vault2</h1>
   </div>
 
   <div id="setup" class="card hidden">
@@ -1320,6 +1320,9 @@ function renderSecrets() {
  */
 function openEditor({ title = 'Редактировать', value = '', saveLabel = 'Сохранить' } = {}) {
   return new Promise((resolve) => {
+    // Защита от повторного открытия (если пользователь кликает дважды)
+    if (document.querySelector('.modal-overlay')) return;
+
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
 
@@ -1332,59 +1335,56 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
 
     const ta = document.createElement('textarea');
     ta.value = value;
-    ta.placeholder = 'Введите текст… (Enter — новая строка)';
+    ta.placeholder = 'Введите текст…';
     ta.spellcheck = false;
+    ta.setAttribute('autocorrect', 'off');
+    ta.setAttribute('autocapitalize', 'off');
 
     const actions = document.createElement('div');
     actions.className = 'modal-actions';
 
     const cancelBtn = document.createElement('button');
     cancelBtn.className = 'secondary';
+    cancelBtn.type = 'button';
     cancelBtn.textContent = 'Отмена';
 
     const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
     saveBtn.textContent = saveLabel;
 
     actions.append(cancelBtn, saveBtn);
     modal.append(titleEl, ta, actions);
     overlay.appendChild(modal);
-
-    // Снимаем фокус с поля ввода чата, чтобы после закрытия модалки
-    // клавиатура не всплыла обратно
-    if (document.activeElement && document.activeElement.blur) {
-      document.activeElement.blur();
-    }
     document.body.appendChild(overlay);
 
-    // автофокус и курсор в конец
+    // Фокус — только один раз, после того как модалка уже в DOM.
+    // Никаких blur()/sink/remove() в обработчиках закрытия.
     requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(ta.value.length, ta.value.length);
+      try {
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      } catch {}
     });
 
-	const close = (result) => {
-	  ta.blur();
-	  overlay.remove();
-	  document.removeEventListener('keydown', onKey);
-	  resolve(result);
-	};
-
-    const save = () => close(ta.value);
-    const cancel = () => close(null);
-
-    const onKey = (e) => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        save();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        cancel();
-      }
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onKey);
+      // Просто удаляем overlay. Браузер сам скроет клавиатуру,
+      // потому что сфокусированный элемент (ta) исчез из DOM.
+      overlay.remove();
+      resolve(result);
     };
 
-    saveBtn.onclick = save;
-    cancelBtn.onclick = cancel;
-    overlay.onclick = (e) => { if (e.target === overlay) cancel(); };
+    const onKey = (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(ta.value); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(null); }
+    };
+
+    saveBtn.addEventListener('click', (e) => { e.preventDefault(); finish(ta.value); });
+    cancelBtn.addEventListener('click', (e) => { e.preventDefault(); finish(null); });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(null); });
     document.addEventListener('keydown', onKey);
   });
 }
@@ -1660,7 +1660,7 @@ function revokeFileUrl(fileId) {
 
 
 function renderMessages(opts = {}) {
-  const { scrollToBottom = false, focusId = null } = opts;
+  const { scrollToBottom = false, focusId = null, preserveFocus = true } = opts;
 
   const box = $('chatBox');
   const prevScrollTop = box.scrollTop;
@@ -1796,10 +1796,10 @@ function renderMessages(opts = {}) {
   }
 
   // Восстанавливаем фокус ТОЛЬКО если не было focusId (т.е. не редактирование)
-  if (hadFocus && !focusId) {
-    chatInput.focus({ preventScroll: true });
-    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
-  }
+if (preserveFocus && hadFocus && !focusId) {
+  chatInput.focus({ preventScroll: true });
+  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+}
 }
   
 
@@ -1807,17 +1807,23 @@ function renderMessages(opts = {}) {
 async function editMessage(idx) {
   const m = chatMessages[idx];
   if (!m) return;
-  chatInput.blur();                       // оставить — это до открытия модалки
-  const nv = await openEditor({ title: 'Редактировать сообщение', value: m.text || '' });
+
+  const nv = await openEditor({
+    title: 'Редактировать сообщение',
+    value: m.text || ''
+  });
   if (nv === null) return;
   const trimmed = nv.trim();
   if (!trimmed) return;
+  if (trimmed === m.text) return;   // ничего не изменилось — не трогаем DOM
+
   m.text = trimmed;
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (chat) chat.updatedAt = Date.now();
   await persistMeta();
-  renderMessages({ focusId: m.id });
-  // chatInput.blur();   ← УДАЛИТЬ ЭТУ СТРОКУ
+
+  // Перерисовываем, НЕ трогая chatInput и не вызывая blur()
+  renderMessages({ focusId: m.id, preserveFocus: false });
 }
 
 function appendLinkified(container, text) {
