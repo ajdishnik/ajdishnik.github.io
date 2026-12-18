@@ -751,7 +751,30 @@ body.light .date-sep {
 
 
 
-
+/* Свайп сообщения для ответа */
+.msg {
+  touch-action: pan-y;            /* разрешаем вертикальный скролл, горизонталь — наша */
+  will-change: transform;
+  transition: transform .18s ease;
+}
+.msg.swiping { transition: none; }
+.msg.swipe-reply {
+  transform: translateX(-72px);
+}
+.msg.swipe-reply::after {
+  content: '↩';
+  position: absolute;
+  right: -56px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  color: var(--accent);
+  opacity: 0;
+  animation: swipeIconIn .18s ease forwards;
+}
+@keyframes swipeIconIn {
+  to { opacity: 1; }
+}
 
 </style>
 </head>
@@ -801,12 +824,65 @@ body.light .date-sep {
 
     <!-- Секреты -->
     <div id="paneSecrets">
+	
+	
+	
+		        <!-- Экспорт / Импорт -->
+      <div class="tabs tabs-sort" style="margin-top:16px">
+        <button id="tabExport" class="active">📤 Экспорт</button>
+        <button id="tabImport">📥 Импорт</button>
+      </div>
+
+<div id="exportPane">
+  <div class="card">
+    <div class="card-title">Экспорт хранилища</div>
+    <button id="exportStartBtn">Экспортировать</button>
+
+    <div id="exportForm" class="hidden">
+      <input id="exportPass" type="password" placeholder="Пароль контейнера" autocomplete="new-password" style="margin-top:12px">
+      <input id="exportPass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" style="margin-top:10px">
+      <div class="row">
+        <button id="exportConfirmBtn">Подтвердить</button>
+        <button id="exportCancelBtn" class="secondary">Отмена</button>
+      </div>
+    </div>
+
+    <div class="fc-progress" id="exportProgress" style="display:none;margin-top:12px"><i></i></div>
+    <div id="exportStatus" class="hint"></div>
+  </div>
+</div>
+
+<div id="importPane" class="hidden">
+  <div class="card">
+    <div class="card-title">Импорт хранилища</div>
+    <button id="importStartBtn">Выбрать файл и импортировать</button>
+
+    <div id="importForm" class="hidden">
+      <div id="importFileName" class="hint" style="margin-top:10px;text-align:left"></div>
+      <input id="importZipPass" type="password" placeholder="Пароль контейнера" autocomplete="off" style="margin-top:10px">
+      <input id="importMasterPass" type="password" placeholder="Мастер-пароль хранилища" autocomplete="off" style="margin-top:10px">
+      <div class="row">
+        <button id="importConfirmBtn">Импортировать</button>
+        <button id="importCancelBtn" class="secondary">Отмена</button>
+      </div>
+    </div>
+
+    <input type="file" id="importFile" accept=".vlt" class="hidden">
+    <div class="fc-progress" id="importProgress" style="display:none;margin-top:12px"><i></i></div>
+    <div id="importStatus" class="hint"></div>
+  </div>
+</div>
+	
+	
       <div class="card">
         <div class="card-title">Добавить секрет</div>
         <input id="newSecret" type="password" placeholder="Secret" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
         <button id="addBtn">+ Добавить</button>
       </div>
       <div id="list"></div>
+	  
+
+	  
     </div>
 
     <!-- Чаты: список -->
@@ -982,16 +1058,76 @@ function idbClear(store) {
     r.onerror = () => rej(r.error);
   }));
 }
+
+
+async function safeTx(store, fn) {
+  try {
+    const db = await openDB();
+    // проверим, что store есть
+    if (!db.objectStoreNames.contains(store)) {
+      db.close();
+      dbPromise = null;
+      const db2 = await openDB();
+      return await fn(db2);
+    }
+    return await fn(db);
+  } catch (e) {
+    if (String(e).includes('not a known object store name')) {
+      // база «сломана» — пересоздаём
+      dbPromise = null;
+      await wipeDB();
+      const db2 = await openDB();
+      return await fn(db2);
+    }
+    throw e;
+  }
+}
+
+
 async function wipeDB() {
+  // 1. Закрываем соединение, если есть
   try {
     const db = await openDB();
     db.close();
   } catch {}
   dbPromise = null;
-  await new Promise((res) => {
+
+  // 2. Удаляем базу и ждём РЕАЛЬНОГО завершения
+  const deleteOnce = () => new Promise((resolve) => {
     const req = indexedDB.deleteDatabase(DB_NAME);
-    req.onsuccess = req.onerror = req.onblocked = () => res();
+    req.onsuccess = () => resolve(true);
+    req.onerror  = () => resolve(false);
+    req.onblocked = () => resolve(false);
   });
+
+  let ok = await deleteOnce();
+  let tries = 0;
+  while (!ok && tries < 5) {
+    // кто-то держит соединение — ждём и пробуем ещё
+    await new Promise(r => setTimeout(r, 300));
+    ok = await deleteOnce();
+    tries++;
+  }
+
+  // 3. Форсируем пересоздание: открываем новую базу и ЖДЁМ onupgradeneeded
+  dbPromise = null;
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('key'))   db.createObjectStore('key');
+      if (!db.objectStoreNames.contains('meta'))  db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+    };
+    req.onsuccess = () => {
+      req.result.close();   // сразу закрываем — пусть следующее openDB() откроет чистое
+      resolve();
+    };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve(); // не блокируем UI
+  });
+
+  dbPromise = null;
 }
 
 // ============ Попытки ============
@@ -1027,6 +1163,20 @@ function renderScreen(name) {
   $('setupWipe2').value = '';
   $('setupErr').textContent = '';
   $('loginErr').textContent = '';
+  
+  const ep = $('exportPass'); if (ep) ep.value = '';
+  const ep2 = $('exportPass2'); if (ep2) ep2.value = '';
+  const izp = $('importZipPass'); if (izp) izp.value = '';
+  const imp = $('importMasterPass'); if (imp) imp.value = '';
+  const ifl = $('importFile'); if (ifl) ifl.value = '';
+  const es = $('exportStatus'); if (es) es.textContent = '';
+  const is_ = $('importStatus'); if (is_) is_.textContent = '';
+  
+  const ef = $('exportForm'); if (ef) ef.classList.add('hidden');
+  const esb = $('exportStartBtn'); if (esb) esb.classList.remove('hidden');
+  const if_ = $('importForm'); if (if_) if_.classList.add('hidden');
+  const isb = $('importStartBtn'); if (isb) isb.classList.remove('hidden');
+  
   if (name !== 'main') {
     $('chatList').innerHTML = '';
     $('chatBox').innerHTML = '';
@@ -1461,6 +1611,8 @@ function renderMessages(opts = {}) {
     const el = document.createElement('div');
     el.className = 'msg';
     el.dataset.id = m.id;
+	
+	attachSwipeToReply(el, m.id);
 
     if (m.replyToId) {
       const parent = findMessage(m.replyToId);
@@ -1578,38 +1730,6 @@ function renderMessages(opts = {}) {
 }
   
 
-
-function openMessageMenu(e, m, idx) {
-  const items = [
-    { label: '💬 Ответить', fn: () => startReply(m.id) },
-    { label: '✏️ Редактировать', fn: () => editMessage(idx) },
-    { label: m.pinned ? '📌 Открепить' : '📌 Закрепить', fn: async () => {
-      m.pinned = !m.pinned;
-      await persistMeta();
-      renderPinBar();
-      renderMessages();
-    }},
-    { label: '🗑 Удалить', danger: true, fn: async () => {
-      if (!confirm('Удалить сообщение?')) return;
-      const removedId = m.id;
-      // Если есть прикреплённый файл — удалим
-      if (m.fileId) {
-        delete meta.files[m.fileId];
-		revokeFileUrl(m.fileId); 
-        try { await idbDel('files', m.fileId); } catch {}
-      }
-      chatMessages.splice(idx, 1);
-      chatMessages.forEach(x => { if (x.replyToId === removedId) delete x.replyToId; });
-      if (replyToId === removedId) hideReplyPreview();
-      const chat = meta.chats.find(c => c.id === activeChatId);
-      if (chat) chat.updatedAt = Date.now();
-      await persistMeta();
-      renderPinBar();
-      renderMessages();
-    }},
-  ];
-  showCtxMenu(e, items);
-}
 
 async function editMessage(idx) {
   const m = chatMessages[idx];
@@ -1860,17 +1980,6 @@ function startReply(id) {
   chatInput.focus();
 }
 
-
-function blurActiveInput() {
-  const el = document.activeElement;
-  if (!el) return;
-  const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable) {
-    el.blur();
-    // На iOS иногда нужно «уронить» фокус принудительно:
-    try { el.setSelectionRange(0, 0); } catch {}
-  }
-}
 
 
 function hideReplyPreview() {
@@ -2176,20 +2285,29 @@ async function init() {
   applyTheme(savedTheme !== 'light');
   tickClock();
 
-  const keyData = await idbGet('key', 'main');
+  let keyData = null;
+  try {
+    keyData = await idbGet('key', 'main');
+  } catch (e) {
+    console.warn('IDB init error, resetting DB:', e);
+    dbPromise = null;
+    await wipeDB();
+    keyData = null;
+  }
+
   if (!keyData) renderScreen('setup');
   else { renderScreen('login'); updateAttemptsHint(); }
 }
 
 async function wipeAll(reason = '') {
-  await wipeDB();
+  await wipeDB();                 // ← уже ждём (было)
   localStorage.removeItem(LS_ATTEMPTS);
   masterKey = null; salt = null; wipeSalt = null;
   meta = null; activeChatId = null; chatMessages = null; chatCache.clear();
   for (const url of imgUrlCache.values()) {
-  try { URL.revokeObjectURL(url); } catch {}
-}
-imgUrlCache.clear();
+    try { URL.revokeObjectURL(url); } catch {}
+  }
+  imgUrlCache.clear();
   visibleSecretIds.clear(); replyToId = null;
   showFab(false);
   renderScreen('setup');
@@ -2343,8 +2461,245 @@ document.addEventListener('pointerdown', (e) => {
   blurActiveInput();
 }, { passive: true });
 
-// ============ Запуск ============
-init();
+// ============ Экспорт / Импорт ============
+async function exportVault() {
+  const p1 = $('exportPass').value, p2 = $('exportPass2').value;
+  if (p1.length < 4) { alert('Пароль контейнера: минимум 4 символа'); return; }
+  if (p1 !== p2) { alert('Пароли не совпадают'); return; }
+
+  const prog = $('exportProgress'), bar = prog.querySelector('i');
+  const status = $('exportStatus');
+  prog.style.display = 'block'; bar.style.width = '20%';
+  status.textContent = 'Сбор данных…';
+
+  try {
+    const keyData = await idbGet('key', 'main');
+    const metaPayload = await idbGet('meta', 'data');
+    const files = {};
+    const db = await openDB();
+    await new Promise((res, rej) => {
+      const r = db.transaction('files', 'readonly').objectStore('files').openCursor();
+      r.onsuccess = () => { const c = r.result; if (!c) return res(); files[c.key] = c.value; c.continue(); };
+      r.onerror = () => rej(r.error);
+    });
+
+    const inner = JSON.stringify({ v: 1, key: keyData, meta: metaPayload, files });
+    bar.style.width = '50%';
+    status.textContent = 'Шифрование контейнера…';
+
+    const salt = randBytes(16);
+    const outerKey = await deriveKey(p1, salt);
+    const encResult = await encryptBytes(outerKey, enc.encode(inner));
+
+    const iv = unb64(encResult.iv), ct = unb64(encResult.ct);
+	
+    const out = new Uint8Array(4 + 1 + 16 + 12 + ct.length);
+    out.set([0x56,0x4C,0x54,0x31], 0);
+    out[4] = 1;
+    out.set(salt, 5);
+    out.set(iv, 21);
+    out.set(ct, 33);
+
+    bar.style.width = '100%';
+    status.textContent = 'Готово, скачивание началось.';
+    downloadUrl(URL.createObjectURL(new Blob([out])), `vault-${Date.now()}.vlt`);
+    setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0'; }, 1500);
+  } catch (e) {
+    status.textContent = 'Ошибка: ' + e.message;
+    prog.style.display = 'none';
+  }
+}
+
+async function importVault() {
+  const outerPass = $('importZipPass').value;
+  const masterPass = $('importMasterPass').value;
+  const file = $('importFile').files[0];
+  if (!file) { alert('Выберите файл .vlt'); return; }
+  if (!masterPass) { alert('Введите мастер-пароль хранилища'); return; }
+  if (!confirm('Импорт перезапишет текущее хранилище. Продолжить?')) return;
+
+  const prog = $('importProgress'), bar = prog.querySelector('i');
+  const status = $('importStatus');
+  prog.style.display = 'block'; bar.style.width = '20%';
+  status.textContent = 'Чтение контейнера…';
+
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (buf[0]!==0x56 || buf[1]!==0x4C || buf[2]!==0x54 || buf[3]!==0x31)
+      throw new Error('Неверный формат файла');
+    if (buf[4] !== 1) throw new Error('Неподдерживаемая версия');
+
+    const salt = buf.slice(5, 21);
+    const iv   = buf.slice(21, 33);
+    const ct   = buf.slice(33);
+
+    const outerKey = await deriveKey(outerPass, salt);
+    const innerBuf = await decryptBytes(outerKey, { iv: b64(iv), ct: b64(ct) });
+    const inner = JSON.parse(dec.decode(innerBuf));
+
+    bar.style.width = '50%';
+    status.textContent = 'Проверка мастер-пароля…';
+
+    const s = unb64(inner.key.salt);
+    const mk = await deriveKey(masterPass, s);
+    await decryptJSON(mk, inner.meta); // бросит ошибку если неверно
+
+    bar.style.width = '70%';
+    status.textContent = 'Запись файлов…';
+
+    await idbClear('files');
+    for (const [id, payload] of Object.entries(inner.files || {})) {
+      await idbPut('files', id, payload);
+    }
+    await idbPut('key', 'main', inner.key);
+    await idbPut('meta', 'data', inner.meta);
+
+    bar.style.width = '100%';
+    status.textContent = 'Готово. Войдите заново.';
+    resetAttempts();
+    setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0'; }, 1500);
+    $('lockBtn').click(); // сбросить сессию
+  } catch (e) {
+    status.textContent = 'Ошибка: ' + e.message;
+    prog.style.display = 'none';
+  }
+}
+
+// Вкладки экспорт/импорт
+$('tabExport').onclick = () => {
+  $('tabExport').classList.add('active'); $('tabImport').classList.remove('active');
+  $('exportPane').classList.remove('hidden'); $('importPane').classList.add('hidden');
+};
+$('tabImport').onclick = () => {
+  $('tabImport').classList.add('active'); $('tabExport').classList.remove('active');
+  $('importPane').classList.remove('hidden'); $('exportPane').classList.add('hidden');
+};
+
+
+
+
+// Экспорт: показ формы
+$('exportStartBtn').onclick = () => {
+  $('exportForm').classList.remove('hidden');
+  $('exportStartBtn').classList.add('hidden');
+  $('exportPass').focus();
+};
+$('exportCancelBtn').onclick = () => {
+  $('exportForm').classList.add('hidden');
+  $('exportStartBtn').classList.remove('hidden');
+  $('exportPass').value = '';
+  $('exportPass2').value = '';
+  $('exportStatus').textContent = '';
+};
+$('exportConfirmBtn').onclick = exportVault;
+
+// Импорт: показ формы после выбора файла
+$('importStartBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = () => {
+  const f = $('importFile').files[0];
+  if (!f) return;
+  $('importFileName').textContent = '📎 ' + f.name;
+  $('importForm').classList.remove('hidden');
+  $('importStartBtn').classList.add('hidden');
+  $('importZipPass').focus();
+};
+$('importCancelBtn').onclick = () => {
+  $('importForm').classList.add('hidden');
+  $('importStartBtn').classList.remove('hidden');
+  $('importFile').value = '';
+  $('importZipPass').value = '';
+  $('importMasterPass').value = '';
+  $('importStatus').textContent = '';
+};
+$('importConfirmBtn').onclick = importVault;
+
+
+
+// ============ Свайп сообщения влево → ответ ============
+function attachSwipeToReply(el, msgId) {
+  let startX = 0, startY = 0, curX = 0;
+  let active = false, decided = false, isHorizontal = false;
+
+  const THRESHOLD = 60;       // порог срабатывания, px
+  const MAX_SHIFT = 80;       // максимальный сдвиг, px
+
+  const onDown = (e) => {
+    // не перехватываем, если тап по ссылке/кнопке/файлу
+    if (e.target.closest('a, button, .file-card, .img-preview, .reply-quote')) return;
+    // только один палец
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    active = true;
+    decided = false;
+    isHorizontal = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    curX = 0;
+    el.classList.add('swiping');
+  };
+
+  const onMove = (e) => {
+    if (!active) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+
+    if (!decided) {
+      // определить направление после первых 8 px
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      decided = true;
+      isHorizontal = Math.abs(dx) > Math.abs(dy);
+      if (!isHorizontal) {
+        // вертикальный жест — отдаём скроллу
+        active = false;
+        el.classList.remove('swiping');
+        return;
+      }
+    }
+
+    // только влево
+    if (dx > 0) {
+      el.style.transform = '';
+      curX = 0;
+      return;
+    }
+
+    curX = Math.max(dx, -MAX_SHIFT);     // ограничиваем сдвиг
+    el.style.transform = `translateX(${curX}px)`;
+  };
+
+  const finish = () => {
+    if (!active) return;
+    active = false;
+    el.classList.remove('swiping');
+
+    if (curX <= -THRESHOLD) {
+      // сработал свайп — визуально «фиксируем» и вызываем ответ
+      el.style.transform = 'translateX(-72px)';
+      el.classList.add('swipe-reply');
+      if (navigator.vibrate) navigator.vibrate(10);   // тактильный отклик (Android)
+      startReply(msgId);
+      setTimeout(() => {
+        el.classList.remove('swipe-reply');
+        el.style.transform = '';
+      }, 250);
+    } else {
+      // не дотянули — плавно возвращаем
+      el.style.transform = '';
+    }
+    curX = 0;
+  };
+
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
+  el.addEventListener('pointerleave', finish);
+}
+
+
+
+
+
 
 // ============ Запуск ============
 init();
