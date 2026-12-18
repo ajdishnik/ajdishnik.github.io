@@ -1654,8 +1654,13 @@ function revokeFileUrl(fileId) {
 
 
 function renderMessages(opts = {}) {
-  const { scrollToBottom = false, focusId = null } = opts;
-
+  const { scrollToBottom = false, focusId = null, noRefocus = false } = opts;
+  
+if (hadFocus && !noRefocus) {
+  chatInput.focus({ preventScroll: true });
+  try { chatInput.setSelectionRange(selStart, selEnd); } catch {}}
+  
+  
   const box = $('chatBox');
     // Освобождаем старые objectURL
   const prevScrollTop = box.scrollTop;
@@ -1815,7 +1820,7 @@ async function editMessage(idx) {
   m.text = trimmed;
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (chat) chat.updatedAt = Date.now();
-  persistMeta().then(() => renderMessages({ focusId: m.id }));
+  persistMeta().then(() => renderMessages({ focusId: m.id, noRefocus: true }));
 }
 
 function appendLinkified(container, text) {
