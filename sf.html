@@ -1356,6 +1356,7 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
     });
 
     const close = (result) => {
+      ta.blur();
       overlay.remove();
       document.removeEventListener('keydown', onKey);
       resolve(result);
