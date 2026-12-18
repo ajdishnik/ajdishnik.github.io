@@ -1348,13 +1348,12 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
     actions.append(cancelBtn, saveBtn);
     modal.append(titleEl, ta, actions);
     overlay.appendChild(modal);
-	
-	// снимаем фокус с поля ввода чата, чтобы после закрытия модалки
-// клавиатура не всплыла обратно
-if (document.activeElement && document.activeElement.blur) {
-  document.activeElement.blur();
-}
-document.body.appendChild(overlay);
+
+    // Снимаем фокус с поля ввода чата, чтобы после закрытия модалки
+    // клавиатура не всплыла обратно
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
     document.body.appendChild(overlay);
 
     // автофокус и курсор в конец
@@ -1363,22 +1362,27 @@ document.body.appendChild(overlay);
       ta.setSelectionRange(ta.value.length, ta.value.length);
     });
 
-	const close = (result) => {
-	  ta.blur();
-	  // снимаем фокус со всего, что могло остаться
-	  if (document.activeElement && document.activeElement.blur) {
-		document.activeElement.blur();
-	  }
-	  overlay.remove();
-	  document.removeEventListener('keydown', onKey);
-	  resolve(result);
-	};
+    const close = (result) => {
+      // 1. Снимаем фокус с textarea модалки
+      ta.blur();
+      // 2. Уводим фокус на sink, чтобы браузер не вернул его на chatInput
+      const sink = document.createElement('div');
+      sink.tabIndex = -1;
+      sink.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+      document.body.appendChild(sink);
+      sink.focus();
+      // 3. Удаляем overlay — браузеру некуда возвращать фокус, кроме sink
+      overlay.remove();
+      // 4. Убираем sink в следующем тике
+      setTimeout(() => sink.remove(), 0);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
 
     const save = () => close(ta.value);
     const cancel = () => close(null);
 
     const onKey = (e) => {
-      // Ctrl/Cmd+Enter — сохранить; Escape — отмена
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         save();
@@ -1669,17 +1673,9 @@ function renderMessages(opts = {}) {
   const { scrollToBottom = false, focusId = null } = opts;
 
   const box = $('chatBox');
-    // Освобождаем старые objectURL
   const prevScrollTop = box.scrollTop;
 
   const hadFocus = document.activeElement === chatInput;
-  
-	  // и только ПОСЛЕ этого — восстановление фокуса:
-  // и только ПОСЛЕ этого — восстановление фокуса:
-  if (hadFocus && !focusId) {
-    chatInput.focus({ preventScroll: true });
-    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
-  }
   const selStart = chatInput.selectionStart;
   const selEnd = chatInput.selectionEnd;
 
@@ -1799,22 +1795,21 @@ function renderMessages(opts = {}) {
   });
   
     // 👇👇👇 ВСТАВИТЬ СЮДА 👇👇👇
-  if (scrollToBottom) {
+    if (scrollToBottom) {
     box.scrollTop = box.scrollHeight;
   } else if (focusId) {
     const el = box.querySelector(`.msg[data-id="${focusId}"]`);
-    if (el) {
-      el.scrollIntoView({ block: 'center' });
-    } else {
-      box.scrollTop = prevScrollTop;
-    }
+    if (el) el.scrollIntoView({ block: 'center' });
+    else box.scrollTop = prevScrollTop;
   } else {
     box.scrollTop = prevScrollTop;
   }
-  // 👆👆👆 КОНЕЦ ВСТАВКИ 👆👆👆
-  
-  
 
+  // Восстанавливаем фокус ТОЛЬКО если не было focusId (т.е. не редактирование)
+  if (hadFocus && !focusId) {
+    chatInput.focus({ preventScroll: true });
+    try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+  }
 }
   
 
@@ -1832,7 +1827,6 @@ async function editMessage(idx) {
   if (chat) chat.updatedAt = Date.now();
   await persistMeta();
   renderMessages({ focusId: m.id });
-  // гарантированно убираем фокус, чтобы клавиатура не всплыла
   chatInput.blur();
 }
 
