@@ -669,6 +669,79 @@ body.light .date-sep {
 }
 
 
+/* ===== Компактные панели экспорта/импорта ===== */
+#exportPane .card,
+#importPane .card {
+  padding: 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+}
+#exportPane .card-title,
+#importPane .card-title {
+  font-size: 13.5px;
+  margin-bottom: 10px;
+}
+#exportPane .card-title::before,
+#importPane .card-title::before {
+  height: 14px;
+  width: 3px;
+}
+
+/* Поля ввода — компактнее */
+#exportPane input,
+#importPane input {
+  padding: 10px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+  margin-top: 8px !important;   /* перебиваем inline margin-top:10px/12px */
+}
+#exportPane input:first-of-type,
+#importPane input:first-of-type {
+  margin-top: 0 !important;
+}
+
+/* Кнопки — компактнее */
+#exportPane button,
+#importPane button {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  border-radius: 10px;
+  margin-top: 8px;
+}
+#exportPane .row,
+#importPane .row {
+  gap: 8px;
+  margin-top: 8px;
+}
+#exportPane .row button,
+#importPane .row button {
+  margin-top: 0;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+/* Подсказки и статусы — плотнее */
+#exportPane .hint,
+#importPane .hint {
+  font-size: 12px;
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+/* Прогресс-бар — тоньше */
+#exportPane .fc-progress,
+#importPane .fc-progress {
+  margin-top: 8px !important;
+  height: 2px;
+}
+
+/* Форма (поля + кнопки) — без лишнего отступа сверху */
+#exportForm,
+#importForm {
+  margin-top: 8px;
+}
+
+
 
 /* Модальный редактор */
 .modal-overlay {
