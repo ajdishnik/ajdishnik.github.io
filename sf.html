@@ -855,7 +855,7 @@ body.light .date-sep {
 <div class="wrap">
   <div class="brand">
     <div class="brand-mark">🔒</div>
-    <h1>Vault2</h1>
+    <h1>Vault</h1>
   </div>
 
   <div id="setup" class="card hidden">
@@ -1320,7 +1320,6 @@ function renderSecrets() {
  */
 function openEditor({ title = 'Редактировать', value = '', saveLabel = 'Сохранить' } = {}) {
   return new Promise((resolve) => {
-    // Защита от повторного открытия (если пользователь кликает дважды)
     if (document.querySelector('.modal-overlay')) return;
 
     const overlay = document.createElement('div');
@@ -1357,8 +1356,6 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
 
-    // Фокус — только один раз, после того как модалка уже в DOM.
-    // Никаких blur()/sink/remove() в обработчиках закрытия.
     requestAnimationFrame(() => {
       try {
         ta.focus({ preventScroll: true });
@@ -1371,8 +1368,6 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
       if (settled) return;
       settled = true;
       document.removeEventListener('keydown', onKey);
-      // Просто удаляем overlay. Браузер сам скроет клавиатуру,
-      // потому что сфокусированный элемент (ta) исчез из DOM.
       overlay.remove();
       resolve(result);
     };
@@ -1381,6 +1376,46 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(ta.value); }
       else if (e.key === 'Escape') { e.preventDefault(); finish(null); }
     };
+
+    // ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼
+    // ВОТ СЮДА — блок pointerdown-защиты
+    // ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼
+
+    // Подавляем «второй» click, который мобильные браузеры
+    // генерируют после touchstart/touchend на той же кнопке
+    const suppressDoubleClick = (btn) => {
+      let lastPointerDown = 0;
+      btn.addEventListener('pointerdown', (e) => {
+        lastPointerDown = Date.now();
+        // НЕ вызываем preventDefault() здесь — он сломает
+        // :active-подсветку и может заблокировать click на iOS.
+        // Просто запоминаем время.
+        e.stopPropagation();
+      }, { passive: true });
+
+      btn.addEventListener('click', (e) => {
+        // Если click пришёл слишком быстро после pointerdown
+        // и это не «настоящий» клик (например, синтетический
+        // от touchend) — игнорируем.
+        // Но НЕ глушим первый осознанный клик пользователя.
+        const dt = Date.now() - lastPointerDown;
+        if (dt < 350) {
+          // Это нормальный клик. Пропускаем.
+          return;
+        }
+        // Это «висячий» click от предыдущего жеста —
+        // гасим, чтобы не было двойного finish().
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }, true);
+    };
+
+    suppressDoubleClick(saveBtn);
+    suppressDoubleClick(cancelBtn);
+
+    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+    // КОНЕЦ ВСТАВКИ
+    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
 
     saveBtn.addEventListener('click', (e) => { e.preventDefault(); finish(ta.value); });
     cancelBtn.addEventListener('click', (e) => { e.preventDefault(); finish(null); });
@@ -2425,6 +2460,7 @@ $('setupBtn').onclick = async () => {
     renderScreen('main');
     renderSecrets();
     renderChatList();
+	$('tabChats').click();   // ← вот это
   } catch (e) {
     err.textContent = 'Ошибка: ' + e.message;
   }
@@ -2464,6 +2500,7 @@ $('loginBtn').onclick = async () => {
     renderScreen('main');
     renderSecrets();
     renderChatList();
+	$('tabChats').click();   // ← вот это
   } catch {
     const attempts = getAttempts() + 1;
     setAttempts(attempts);
