@@ -890,7 +890,7 @@ body.light .date-sep {
       <button class="icon-btn" id="themeBtn" title="Тема">🌙</button>
     </div>
 
-    <div class="tabs">
+    <div class="tabs" id="mainTabs">
 	<button id="tabChats">💬 Чаты</button>
       <button id="tabSecrets" class="active">🔑 Секреты</button>
       
@@ -1609,6 +1609,12 @@ function openChat(chatId) {
   
   showFab(false);              // ← скрыть «+» внутри чата
 
+  // ↓↓↓ добавить
+  $('mainTabs').classList.add('hidden');
+  $('lockBtn').classList.add('hidden');
+  $('wipeBtn').classList.add('hidden');
+  // ↑↑↑
+
   renderPinBar();
   renderMessages({ scrollToBottom: true });
 }
@@ -1622,7 +1628,11 @@ function backToList() {
   $('chatsListView').classList.remove('hidden');
   
   showFab(true);               // ← показать «+» в списке чатов
-  
+  // ↓↓↓ добавить
+  $('mainTabs').classList.remove('hidden');
+  $('lockBtn').classList.remove('hidden');
+  $('wipeBtn').classList.remove('hidden');
+  // ↑↑↑
   renderChatList();
 }
 
