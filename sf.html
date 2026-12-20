@@ -2579,15 +2579,43 @@ function blurActiveInput() {
   }
 }
 
+let tapStartX = 0, tapStartY = 0, tapStartTime = 0, tapMoved = false;
+
 document.addEventListener('pointerdown', (e) => {
+  tapStartX = e.clientX;
+  tapStartY = e.clientY;
+  tapStartTime = Date.now();
+  tapMoved = false;
+}, { passive: true });
+
+document.addEventListener('pointermove', (e) => {
+  if (!tapStartTime) return;
+  if (Math.abs(e.clientX - tapStartX) > 10 || Math.abs(e.clientY - tapStartY) > 10) {
+    tapMoved = true;
+  }
+}, { passive: true });
+
+document.addEventListener('pointerup', (e) => {
   const t = e.target;
   const isField = t.closest('input, textarea, [contenteditable="true"]');
-  if (isField) return;
-
   const inInputRow = t.closest('.chat-input-row');
-  if (inInputRow && t.closest('button')) return;
+  const onButton = t.closest('button, a, .chat-item, .file-card, .img-preview');
+
+  const wasTap = !tapMoved && (Date.now() - tapStartTime) < 500;
+  tapStartTime = 0;
+
+  if (!wasTap) return;                 // был скролл/долгий тап — не трогаем
+  if (isField) return;
+  if (inInputRow && onButton) return;
+  if (onButton) return;                // тап по кнопке/ссылке/чату — не скрываем
+  if (window.getSelection && String(window.getSelection()).length > 0) return; // выделение текста
 
   blurActiveInput();
+}, { passive: true });
+
+document.addEventListener('pointercancel', () => {
+  tapStartTime = 0;
+  tapMoved = false;
 }, { passive: true });
 
 // ============ Экспорт / Импорт ============
