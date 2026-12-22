@@ -1472,6 +1472,76 @@ body.light .msg .txt mark.search-hit {
   opacity: .8;
 }
 
+/* ============ Фикс меню чата для светлой темы ============ */
+
+/* ===== Контекстное меню: светлая тема ===== */
+
+body.light .ctx-menu {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 16px;
+
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.12),
+    0 3px 8px rgba(15, 23, 42, 0.06);
+
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+
+  padding: 6px;
+}
+
+/* Обычные пункты */
+body.light .ctx-menu button {
+  color: #252b35;
+  background: transparent;
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background .18s ease, color .18s ease;
+}
+
+/* Наведение */
+body.light .ctx-menu button:hover {
+  background: #f0f5f2;
+  color: #247a43;
+}
+
+/* Нажатие */
+body.light .ctx-menu button:active {
+  background: #e5eee8;
+}
+
+/* Опасные действия */
+body.light .ctx-menu button.danger {
+  color: #dc3545;
+  background: transparent;
+}
+
+/* Наведение на опасные действия */
+body.light .ctx-menu button.danger:hover {
+  color: #c62828;
+  background: #fff0f0;
+}
+
+/* Лёгкое разделение меню от окружения */
+body.light .ctx-menu {
+  animation: lightMenuIn .16s ease-out;
+}
+
+@keyframes lightMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -1485,6 +1555,7 @@ body.light .msg .txt mark.search-hit {
 </head>
 <body>
 
+
 <div class="wrap">
   <div class="brand">
     <div class="brand-mark">🔒</div>
@@ -1494,15 +1565,29 @@ body.light .msg .txt mark.search-hit {
   <!-- Экран создания хранилища -->
   <div id="setup" class="card hidden">
     <div class="card-title">Создайте хранилище</div>
-    <input id="setupPass" type="password" placeholder="Мастер-пароль" autocomplete="new-password">
-    <input id="setupPass2" type="password" placeholder="Повторите мастер-пароль" autocomplete="new-password" style="margin-top:10px">
-    <input id="setupWipe" type="password" placeholder="Пароль уничтожения" autocomplete="new-password" style="margin-top:10px">
-    <input id="setupWipe2" type="password" placeholder="Повторите пароль уничтожения" autocomplete="new-password" style="margin-top:10px">
+
+    <input id="setupPass" type="password"
+      placeholder="Мастер-пароль" autocomplete="new-password">
+
+    <input id="setupPass2" type="password"
+      placeholder="Повторите мастер-пароль"
+      autocomplete="new-password" style="margin-top:10px">
+
+    <input id="setupWipe" type="password"
+      placeholder="Пароль уничтожения"
+      autocomplete="new-password" style="margin-top:10px">
+
+    <input id="setupWipe2" type="password"
+      placeholder="Повторите пароль уничтожения"
+      autocomplete="new-password" style="margin-top:10px">
+
     <div class="hint">
       Мастер-пароль открывает хранилище (секреты и чаты).<br>
       Пароль уничтожения при вводе на экране входа безвозвратно стирает всё.
     </div>
+
     <button id="setupBtn">Создать хранилище</button>
+
     <div class="hint">Пароль невозможно восстановить. Запомните его!</div>
     <div id="setupErr" class="err"></div>
   </div>
@@ -1510,169 +1595,314 @@ body.light .msg .txt mark.search-hit {
   <!-- Экран входа -->
   <div id="login" class="card hidden">
     <div class="card-title">Введите мастер-пароль</div>
-    <input id="loginPass" type="password" placeholder="Мастер-пароль" autocomplete="current-password">
+
+    <input id="loginPass" type="password"
+      placeholder="Мастер-пароль" autocomplete="current-password">
+
     <button id="loginBtn">Открыть</button>
+
     <div class="hint" id="attemptsHint">Осталось попыток: 2</div>
     <div id="loginErr" class="err"></div>
   </div>
 
   <!-- Основной экран -->
   <div id="main" class="hidden">
+
+    <!-- Верхняя панель -->
     <div class="topbar">
       <div class="clock" id="clock" title="Скопировать дату и время">
         <span class="date" id="clockDate">—</span>
         <span class="time" id="clockTime">--:--</span>
       </div>
+
       <button class="icon-btn" id="themeBtn" title="Тема">🌙</button>
     </div>
 
+    <!-- Основные вкладки -->
     <div class="tabs" id="mainTabs">
       <button id="tabChats">💬 Чаты</button>
-      <button id="tabSecrets" class="active">🔑 Секреты</button>
+      <button id="tabSecrets" class="active">🔑</button>
+      <button id="tabSettings">⚙️</button>
     </div>
 
-    <!-- Панель секретов -->
+    <!-- =====================================
+         ПАНЕЛЬ СЕКРЕТОВ
+    ====================================== -->
     <div id="paneSecrets">
-
-      <!-- Смена паролей -->
-      <div class="change-pass-section">
-        <div class="change-pass-title">Смена паролей</div>
-
-        <div class="change-pass-tabs">
-          <button type="button" id="cpTabMaster" class="cp-tab active">Мастер-пароль</button>
-          <button type="button" id="cpTabWipe" class="cp-tab">Пароль уничтожения</button>
-        </div>
-
-        <!-- Мастер-пароль -->
-        <div id="cpPaneMaster" class="cp-pane">
-          <input type="password" id="cpOldMaster" placeholder="Текущий мастер-пароль" autocomplete="current-password">
-          <input type="password" id="cpNewMaster" placeholder="Новый мастер-пароль" autocomplete="new-password">
-          <input type="password" id="cpNewMaster2" placeholder="Повторите новый мастер-пароль" autocomplete="new-password">
-          <div class="cp-progress" id="cpMasterProgress" style="display:none"><i></i></div>
-          <div class="cp-status" id="cpMasterStatus"></div>
-          <div class="cp-actions">
-            <button type="button" id="cpMasterBtn">Сменить мастер-пароль</button>
-            <button type="button" id="cpMasterCancel" class="secondary">Отмена</button>
-          </div>
-        </div>
-
-        <!-- Wipe-пароль -->
-        <div id="cpPaneWipe" class="cp-pane hidden">
-          <input type="password" id="cpNewWipe" placeholder="Новый пароль уничтожения" autocomplete="new-password">
-          <input type="password" id="cpNewWipe2" placeholder="Повторите новый пароль уничтожения" autocomplete="new-password">
-          <div class="cp-status" id="cpWipeStatus"></div>
-          <div class="cp-actions">
-            <button type="button" id="cpWipeBtn">Сменить пароль уничтожения</button>
-            <button type="button" id="cpWipeCancel" class="secondary">Отмена</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Экспорт / Импорт -->
-      <div class="tabs tabs-sort" style="margin-top:16px">
-        <button id="tabExport" class="active">📤 Экспорт</button>
-        <button id="tabImport">📥 Импорт</button>
-      </div>
-
-      <div id="exportPane">
-        <div class="card">
-          <div class="card-title">Экспорт хранилища</div>
-          <button id="exportStartBtn">Экспортировать</button>
-
-          <div id="exportForm" class="hidden">
-            <input id="exportPass" type="password" placeholder="Пароль контейнера" autocomplete="new-password" style="margin-top:12px">
-            <input id="exportPass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" style="margin-top:10px">
-            <div class="row">
-              <button id="exportConfirmBtn">Подтвердить</button>
-              <button id="exportCancelBtn" class="secondary">Отмена</button>
-            </div>
-          </div>
-
-          <div class="fc-progress" id="exportProgress" style="display:none;margin-top:12px"><i></i></div>
-          <div id="exportStatus" class="hint"></div>
-        </div>
-      </div>
-
-      <div id="importPane" class="hidden">
-        <div class="card">
-          <div class="card-title">Импорт хранилища</div>
-          <button id="importStartBtn">Выбрать файл и импортировать</button>
-
-          <div id="importForm" class="hidden">
-            <div id="importFileName" class="hint" style="margin-top:10px;text-align:left"></div>
-            <input id="importZipPass" type="password" placeholder="Пароль контейнера" autocomplete="off" style="margin-top:10px">
-            <input id="importMasterPass" type="password" placeholder="Мастер-пароль хранилища" autocomplete="off" style="margin-top:10px">
-            <div class="row">
-              <button id="importConfirmBtn">Импортировать</button>
-              <button id="importCancelBtn" class="secondary">Отмена</button>
-            </div>
-          </div>
-
-          <input type="file" id="importFile" accept=".vlt" class="hidden">
-          <div class="fc-progress" id="importProgress" style="display:none;margin-top:12px"><i></i></div>
-          <div id="importStatus" class="hint"></div>
-        </div>
-      </div>
 
       <!-- Добавить секрет -->
       <div class="card">
         <div class="card-title">Добавить секрет</div>
-        <input id="newSecret" type="password" placeholder="Secret" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+
+        <input id="newSecret" type="password"
+          placeholder="Secret"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false">
+
         <button id="addBtn">+ Добавить</button>
       </div>
 
+      <!-- Список секретов -->
       <div id="list"></div>
+
     </div>
 
-    <!-- Панель чатов -->
+    <!-- =====================================
+         ПАНЕЛЬ ЧАТОВ
+    ====================================== -->
     <div id="paneChats" class="hidden">
+
       <div id="chatsListView">
+
         <div class="tabs tabs-sort" style="margin-bottom:12px">
           <button id="sortDate" class="active">По дате</button>
           <button id="sortName">По имени</button>
         </div>
+
         <div id="chatList" class="chat-list"></div>
+
       </div>
 
       <!-- Экран открытого чата -->
       <div id="chatView" class="hidden">
+
         <div class="chat-header">
           <button class="back-btn" id="backToList">←</button>
-          <div class="chat-title" id="chatTitle" title="Переименовать">Чат</div>
+
+          <div class="chat-title" id="chatTitle" title="Переименовать">
+            Чат
+          </div>
+
           <button class="menu-btn" id="chatSearchBtn" title="Поиск">🔍</button>
           <button class="menu-btn" id="chatMenuBtn">⋯</button>
         </div>
+
+        <!-- Поиск -->
         <div id="searchBar" class="search-bar hidden">
-          <input id="searchInput" type="search" placeholder="Поиск по чату…" autocomplete="off">
+          <input id="searchInput" type="search"
+            placeholder="Поиск по чату…" autocomplete="off">
+
           <span id="searchCount" class="search-count"></span>
+
           <button id="searchPrev" class="search-nav" title="Предыдущее">‹</button>
           <button id="searchNext" class="search-nav" title="Следующее">›</button>
           <button id="searchClose" class="search-nav" title="Закрыть">✕</button>
         </div>
+
+        <!-- Закреплённые сообщения -->
         <div id="pinBar" class="pin-bar hidden">
           <span>📌</span>
           <span class="pin-count" id="pinCount"></span>
           <span class="pin-arrow">▾</span>
         </div>
+
         <div id="pinSheet" class="pin-sheet hidden"></div>
+
+        <!-- Сообщения -->
         <div class="chat-box" id="chatBox"></div>
+
+        <!-- Ответ -->
         <div class="reply-preview" id="replyPreview">
           <span id="replyPreviewText"></span>
           <span id="cancelReply">✕</span>
         </div>
+
+        <!-- Ввод сообщения -->
         <div class="chat-input-row">
-          <button class="attach-btn" id="attachBtn" title="Прикрепить файл">📎</button>
-          <textarea id="chatInput" placeholder="Сообщение..." rows="1"></textarea>
+          <button class="attach-btn" id="attachBtn"
+            title="Прикрепить файл">📎</button>
+
+          <textarea id="chatInput"
+            placeholder="Сообщение..." rows="1"></textarea>
+
           <button class="send-btn" id="sendBtn">➤</button>
         </div>
+
         <input type="file" id="fileInput" class="hidden" multiple>
+
       </div>
     </div>
 
-    <button id="lockBtn" class="secondary">🔒 Заблокировать</button>
-    <button id="wipeBtn" class="danger">⚠️ Стереть всё хранилище</button>
+    <!-- =====================================
+         ПАНЕЛЬ НАСТРОЕК
+    ====================================== -->
+    <div id="paneSettings" class="hidden">
+
+      <!-- Смена паролей -->
+      <div class="change-pass-section">
+
+        <div class="change-pass-title">Смена паролей</div>
+
+        <div class="change-pass-tabs">
+          <button type="button" id="cpTabMaster" class="cp-tab active">
+            Мастер-пароль
+          </button>
+
+          <button type="button" id="cpTabWipe" class="cp-tab">
+            Пароль уничтожения
+          </button>
+        </div>
+
+        <!-- Мастер-пароль -->
+        <div id="cpPaneMaster" class="cp-pane">
+
+          <input type="password" id="cpOldMaster"
+            placeholder="Текущий мастер-пароль"
+            autocomplete="current-password">
+
+          <input type="password" id="cpNewMaster"
+            placeholder="Новый мастер-пароль"
+            autocomplete="new-password">
+
+          <input type="password" id="cpNewMaster2"
+            placeholder="Повторите новый мастер-пароль"
+            autocomplete="new-password">
+
+          <div class="cp-progress" id="cpMasterProgress"
+            style="display:none"><i></i></div>
+
+          <div class="cp-status" id="cpMasterStatus"></div>
+
+          <div class="cp-actions">
+            <button type="button" id="cpMasterBtn">
+              Сменить мастер-пароль
+            </button>
+
+            <button type="button" id="cpMasterCancel" class="secondary">
+              Отмена
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Пароль уничтожения -->
+        <div id="cpPaneWipe" class="cp-pane hidden">
+
+          <input type="password" id="cpNewWipe"
+            placeholder="Новый пароль уничтожения"
+            autocomplete="new-password">
+
+          <input type="password" id="cpNewWipe2"
+            placeholder="Повторите новый пароль уничтожения"
+            autocomplete="new-password">
+
+          <div class="cp-status" id="cpWipeStatus"></div>
+
+          <div class="cp-actions">
+            <button type="button" id="cpWipeBtn">
+              Сменить пароль уничтожения
+            </button>
+
+            <button type="button" id="cpWipeCancel" class="secondary">
+              Отмена
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Вкладки импорта и экспорта -->
+      <div class="tabs tabs-sort" style="margin-top:16px">
+        <button id="tabExport" class="active">📤 Экспорт</button>
+        <button id="tabImport">📥 Импорт</button>
+      </div>
+
+      <!-- Экспорт -->
+      <div id="exportPane">
+
+        <div class="card">
+          <div class="card-title">Экспорт хранилища</div>
+
+          <button id="exportStartBtn">Экспортировать</button>
+
+          <div id="exportForm" class="hidden">
+
+            <input id="exportPass" type="password"
+              placeholder="Пароль контейнера"
+              autocomplete="new-password"
+              style="margin-top:12px">
+
+            <input id="exportPass2" type="password"
+              placeholder="Повторите пароль"
+              autocomplete="new-password"
+              style="margin-top:10px">
+
+            <div class="row">
+              <button id="exportConfirmBtn">Подтвердить</button>
+              <button id="exportCancelBtn" class="secondary">Отмена</button>
+            </div>
+
+          </div>
+
+          <div class="fc-progress" id="exportProgress"
+            style="display:none;margin-top:12px"><i></i></div>
+
+          <div id="exportStatus" class="hint"></div>
+        </div>
+
+      </div>
+
+      <!-- Импорт -->
+      <div id="importPane" class="hidden">
+
+        <div class="card">
+          <div class="card-title">Импорт хранилища</div>
+
+          <button id="importStartBtn">
+            Выбрать файл и импортировать
+          </button>
+
+          <div id="importForm" class="hidden">
+
+            <div id="importFileName" class="hint"
+              style="margin-top:10px;text-align:left"></div>
+
+            <input id="importZipPass" type="password"
+              placeholder="Пароль контейнера"
+              autocomplete="off"
+              style="margin-top:10px">
+
+            <input id="importMasterPass" type="password"
+              placeholder="Мастер-пароль хранилища"
+              autocomplete="off"
+              style="margin-top:10px">
+
+            <div class="row">
+              <button id="importConfirmBtn">Импортировать</button>
+              <button id="importCancelBtn" class="secondary">Отмена</button>
+            </div>
+
+          </div>
+
+          <input type="file" id="importFile"
+            accept=".vlt" class="hidden">
+
+          <div class="fc-progress" id="importProgress"
+            style="display:none;margin-top:12px"><i></i></div>
+
+          <div id="importStatus" class="hint"></div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- =====================================
+         ОБЩИЕ КНОПКИ
+    ====================================== -->
+    <button id="lockBtn" class="secondary">
+      🔒 Заблокировать
+    </button>
+
+    <button id="wipeBtn" class="danger">
+      ⚠️ Стереть всё хранилище
+    </button>
+
   </div>
 </div>
+
 
 <script>
 'use strict';
@@ -4448,18 +4678,38 @@ $('themeBtn').onclick = () => applyTheme(document.body.classList.contains('light
 $('tabSecrets').onclick = () => {
   $('tabSecrets').classList.add('active');
   $('tabChats').classList.remove('active');
+  $('tabSettings').classList.remove('active');
+
   $('paneSecrets').classList.remove('hidden');
   $('paneChats').classList.add('hidden');
+  $('paneSettings').classList.add('hidden');
+
   showFab(false);
 };
 
 $('tabChats').onclick = () => {
   $('tabChats').classList.add('active');
   $('tabSecrets').classList.remove('active');
+  $('tabSettings').classList.remove('active');
+
   $('paneChats').classList.remove('hidden');
   $('paneSecrets').classList.add('hidden');
+  $('paneSettings').classList.add('hidden');
+
   showFab(true);
   renderChatList();
+};
+
+$('tabSettings').onclick = () => {
+  $('tabSettings').classList.add('active');
+  $('tabSecrets').classList.remove('active');
+  $('tabChats').classList.remove('active');
+
+  $('paneSettings').classList.remove('hidden');
+  $('paneSecrets').classList.add('hidden');
+  $('paneChats').classList.add('hidden');
+
+  showFab(false);
 };
 
 /* ============================================================
