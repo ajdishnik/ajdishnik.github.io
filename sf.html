@@ -605,7 +605,7 @@
 
   /* ============ Сообщения ============ */
   .chat-box {
-    height: 48vh;
+    height: 62vh;
     min-height: 240px;
     overflow-y: auto;
     padding: 0 2px 4px;
@@ -2105,8 +2105,9 @@ function openChat(chatId) {
   $('chatView').classList.remove('hidden');
   $('chatTitle').textContent = chat.title;
 
-  // Скрываем «+» и вкладки, пока внутри чата
+  // Скрываем «+», вкладки, topbar и кнопки блокировки, пока внутри чата
   showFab(false);
+  document.querySelector('.topbar').classList.add('hidden');
   $('mainTabs').classList.add('hidden');
   $('lockBtn').classList.add('hidden');
   $('wipeBtn').classList.add('hidden');
@@ -2126,6 +2127,7 @@ function backToList() {
   $('chatsListView').classList.remove('hidden');
 
   showFab(true);
+  document.querySelector('.topbar').classList.remove('hidden');
   $('mainTabs').classList.remove('hidden');
   $('lockBtn').classList.remove('hidden');
   $('wipeBtn').classList.remove('hidden');
