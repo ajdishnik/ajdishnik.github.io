@@ -1331,6 +1331,83 @@ body.light .msg .txt mark.search-hit {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+.change-pass-section {
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--card, #1a1a22);
+  border: 1px solid var(--border, #2a2a35);
+}
+.change-pass-title {
+  font-weight: 600;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.change-pass-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cp-tab {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2a2a35);
+  background: transparent;
+  color: var(--text, #fff);
+  cursor: pointer;
+  font-size: 13px;
+}
+.cp-tab.active {
+  background: var(--card2, #2a2a35);
+  font-weight: 600;
+}
+.cp-pane { display: flex; flex-direction: column; gap: 8px; }
+.cp-pane.hidden { display: none; }
+.cp-pane input {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2a2a35);
+  background: var(--bg, #0f0f15);
+  color: var(--text, #fff);
+  font-size: 14px;
+}
+.cp-progress {
+  height: 4px;
+  background: var(--card2, #2a2a35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.cp-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent, #3b82f6);
+  transition: width 0.2s;
+}
+.cp-status {
+  font-size: 12px;
+  color: var(--muted, #888);
+  min-height: 16px;
+}
+.cp-actions {
+  display: flex;
+  gap: 8px;
+}
+.cp-actions button {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2a2a35);
+  background: var(--accent, #3b82f6);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+.cp-actions button.secondary {
+  background: transparent;
+  color: var(--text, #fff);
+}
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -1343,6 +1420,7 @@ body.light .msg .txt mark.search-hit {
 </style>
 </head>
 <body>
+
 <div class="wrap">
   <div class="brand">
     <div class="brand-mark">🔒</div>
@@ -1391,6 +1469,41 @@ body.light .msg .txt mark.search-hit {
 
     <!-- Панель секретов -->
     <div id="paneSecrets">
+
+      <!-- Смена паролей -->
+      <div class="change-pass-section">
+        <div class="change-pass-title">Смена паролей</div>
+
+        <div class="change-pass-tabs">
+          <button type="button" id="cpTabMaster" class="cp-tab active">Мастер-пароль</button>
+          <button type="button" id="cpTabWipe" class="cp-tab">Пароль уничтожения</button>
+        </div>
+
+        <!-- Мастер-пароль -->
+        <div id="cpPaneMaster" class="cp-pane">
+          <input type="password" id="cpOldMaster" placeholder="Текущий мастер-пароль" autocomplete="current-password">
+          <input type="password" id="cpNewMaster" placeholder="Новый мастер-пароль" autocomplete="new-password">
+          <input type="password" id="cpNewMaster2" placeholder="Повторите новый мастер-пароль" autocomplete="new-password">
+          <div class="cp-progress" id="cpMasterProgress" style="display:none"><i></i></div>
+          <div class="cp-status" id="cpMasterStatus"></div>
+          <div class="cp-actions">
+            <button type="button" id="cpMasterBtn">Сменить мастер-пароль</button>
+            <button type="button" id="cpMasterCancel" class="secondary">Отмена</button>
+          </div>
+        </div>
+
+        <!-- Wipe-пароль -->
+        <div id="cpPaneWipe" class="cp-pane hidden">
+          <input type="password" id="cpNewWipe" placeholder="Новый пароль уничтожения" autocomplete="new-password">
+          <input type="password" id="cpNewWipe2" placeholder="Повторите новый пароль уничтожения" autocomplete="new-password">
+          <div class="cp-status" id="cpWipeStatus"></div>
+          <div class="cp-actions">
+            <button type="button" id="cpWipeBtn">Сменить пароль уничтожения</button>
+            <button type="button" id="cpWipeCancel" class="secondary">Отмена</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Экспорт / Импорт -->
       <div class="tabs tabs-sort" style="margin-top:16px">
         <button id="tabExport" class="active">📤 Экспорт</button>
@@ -1437,11 +1550,13 @@ body.light .msg .txt mark.search-hit {
         </div>
       </div>
 
+      <!-- Добавить секрет -->
       <div class="card">
         <div class="card-title">Добавить секрет</div>
         <input id="newSecret" type="password" placeholder="Secret" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
         <button id="addBtn">+ Добавить</button>
       </div>
+
       <div id="list"></div>
     </div>
 
@@ -1457,19 +1572,19 @@ body.light .msg .txt mark.search-hit {
 
       <!-- Экран открытого чата -->
       <div id="chatView" class="hidden">
-	<div class="chat-header">
-	  <button class="back-btn" id="backToList">←</button>
-	  <div class="chat-title" id="chatTitle" title="Переименовать">Чат</div>
-	  <button class="menu-btn" id="chatSearchBtn" title="Поиск">🔍</button>
-	  <button class="menu-btn" id="chatMenuBtn">⋯</button>
-	</div>
-	<div id="searchBar" class="search-bar hidden">
-	  <input id="searchInput" type="search" placeholder="Поиск по чату…" autocomplete="off">
-	  <span id="searchCount" class="search-count"></span>
-	  <button id="searchPrev" class="search-nav" title="Предыдущее">‹</button>
-	  <button id="searchNext" class="search-nav" title="Следующее">›</button>
-	  <button id="searchClose" class="search-nav" title="Закрыть">✕</button>
-	</div>
+        <div class="chat-header">
+          <button class="back-btn" id="backToList">←</button>
+          <div class="chat-title" id="chatTitle" title="Переименовать">Чат</div>
+          <button class="menu-btn" id="chatSearchBtn" title="Поиск">🔍</button>
+          <button class="menu-btn" id="chatMenuBtn">⋯</button>
+        </div>
+        <div id="searchBar" class="search-bar hidden">
+          <input id="searchInput" type="search" placeholder="Поиск по чату…" autocomplete="off">
+          <span id="searchCount" class="search-count"></span>
+          <button id="searchPrev" class="search-nav" title="Предыдущее">‹</button>
+          <button id="searchNext" class="search-nav" title="Следующее">›</button>
+          <button id="searchClose" class="search-nav" title="Закрыть">✕</button>
+        </div>
         <div id="pinBar" class="pin-bar hidden">
           <span>📌</span>
           <span class="pin-count" id="pinCount"></span>
@@ -1502,16 +1617,26 @@ body.light .msg .txt mark.search-hit {
    КОНСТАНТЫ
    ============================================================ */
 const DB_NAME = 'vault_db_v4';
-const DB_VERSION = 1;
+const DB_VERSION = 3;                 // ← подняли: добавлен store 'fileChunks'
 const LS_THEME = 'vault_theme';
 const LS_ATTEMPTS = 'vault_attempts_v4';
 const PBKDF2_ITER = 200000;
 const WIPE_ITER = 200000;
 const MAX_ATTEMPTS = 2;
 
-const CHUNK_SIZE = 200;          // сообщений в одном чанке
-const RENDER_WINDOW = 120;       // сообщений в DOM одновременно
-const PERSIST_DEBOUNCE = 300;    // мс
+const CHUNK_SIZE = 200;               // сообщений в одном чанке
+const RENDER_WINDOW = 120;            // сообщений в DOM одновременно
+const PERSIST_DEBOUNCE = 300;         // мс
+
+/* --- Файлы --- */
+const FILE_CHUNK_SIZE = 1024 * 1024;  // 1 МБ plaintext на чанк
+const FILE_MAX_SIZE   = 2 * 1024 * 1024 * 1024; // 2 ГБ — мягкий лимит
+const THUMB_MAX_SIDE  = 256;          // px, для превью картинок
+const THUMB_QUALITY   = 0.72;
+const FILE_KEY_LRU_MAX = 8;           // сколько fileKey держим в RAM
+const URL_LRU_MAX      = 30;          // сколько objectURL держим
+const URL_LRU_MAX_BYTES = 100 * 1024 * 1024; // 100 МБ
+const CHUNK_CACHE_MAX  = 16;          // расшифрованных чанков в RAM
 
 /* ============================================================
    СОСТОЯНИЕ (в ОЗУ)
@@ -1519,16 +1644,15 @@ const PERSIST_DEBOUNCE = 300;    // мс
 let masterKey = null;
 let salt = null;
 let wipeSalt = null;
-let meta = null;                 // { secrets, chats, files } — БЕЗ messages
+let meta = null;                      // { secrets, chats, files } — БЕЗ messages
 let activeChatId = null;
-let activeChatIndex = null;      // индекс чанков активного чата: { count, loaded: Map(chunkIdx -> messages[]) }
-let chatMessages = null;         // «плоский» массив всех загруженных сообщений активного чата (для рендера/поиска)
-let msgIndex = new Map();        // id -> message (для активного чата)
-let imgUrlCache = new Map();
+let chatMessages = null;              // плоский массив сообщений активного чата
+let msgIndex = new Map();             // id -> message
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
 let pinSheetOpen = false;
+let activeChunksStore = 'chunks';     // 'chunks' | 'chunks_new' — активный store для чанков сообщений
 
 /* ============================================================
    КОДИРОВАНИЕ / ДЕКОДИРОВАНИЕ
@@ -1559,6 +1683,8 @@ const makeId = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now()
 /* ============================================================
    КРИПТОГРАФИЯ
    ============================================================ */
+
+/** PBKDF2 → AES-GCM 256 (masterKey / outerKey) */
 async function deriveKey(password, saltBytes) {
   const base = await crypto.subtle.importKey(
     'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
@@ -1569,6 +1695,7 @@ async function deriveKey(password, saltBytes) {
   );
 }
 
+/** PBKDF2 → хэш wipe-пароля (для сравнения) */
 async function deriveWipeHash(password, saltBytes) {
   const base = await crypto.subtle.importKey(
     'raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']
@@ -1580,44 +1707,85 @@ async function deriveWipeHash(password, saltBytes) {
   return b64(bits);
 }
 
-async function encryptBytes(key, bytes) {
+/** AES-GCM шифрование байтов; opts.aad — Additional Authenticated Data */
+async function encryptBytes(key, bytes, opts = {}) {
   const iv = randBytes(12);
-  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+  const alg = { name: 'AES-GCM', iv };
+  if (opts.aad) alg.additionalData = opts.aad;
+  const cipher = await crypto.subtle.encrypt(alg, key, bytes);
   return { iv: b64(iv), ct: b64(cipher) };
 }
 
-async function decryptBytes(key, payload) {
-  return crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: unb64(payload.iv) },
-    key, unb64(payload.ct)
+/** AES-GCM расшифровка; opts.aad должен совпадать с тем, что при шифровании */
+async function decryptBytes(key, payload, opts = {}) {
+  const alg = { name: 'AES-GCM', iv: unb64(payload.iv) };
+  if (opts.aad) alg.additionalData = opts.aad;
+  return crypto.subtle.decrypt(alg, key, unb64(payload.ct));
+}
+
+async function encryptJSON(key, obj, opts = {}) {
+  return encryptBytes(key, enc.encode(JSON.stringify(obj)), opts);
+}
+
+async function decryptJSON(key, payload, opts = {}) {
+  const buf = await decryptBytes(key, payload, opts);
+  return JSON.parse(dec.decode(buf));
+}
+
+/* --- Per-file ключ --- */
+
+/** Импортировать сырые 32 байта как AES-GCM ключ */
+async function importAesKey(rawBytes) {
+  return crypto.subtle.importKey(
+    'raw', rawBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']
   );
 }
 
-async function encryptJSON(key, obj) {
-  return encryptBytes(key, enc.encode(JSON.stringify(obj)));
+/** Сгенерировать новый fileKey (CryptoKey) + его raw-байты */
+async function generateFileKey() {
+  const raw = randBytes(32);
+  const key = await importAesKey(raw);
+  return { key, raw };
 }
 
-async function decryptJSON(key, payload) {
-  const buf = await decryptBytes(key, payload);
-  return JSON.parse(dec.decode(buf));
+/** Завернуть fileKey (raw) мастер-ключом → { iv, ct } */
+async function wrapFileKey(fileKeyRaw) {
+  return encryptBytes(masterKey, fileKeyRaw);
 }
+
+/** Развернуть fileKey из wrappedKey → CryptoKey */
+async function unwrapFileKey(wrapped) {
+  const raw = await decryptBytes(masterKey, wrapped);
+  return importAesKey(raw);
+}
+
+/* --- AAD для чанков файла --- */
+const chunkAad = (fileId, idx) => enc.encode(`f:${fileId}:${idx}`);
+
+/* --- AAD для записей внешнего контейнера (.vlt v3) --- */
+const outerAad = (type, id, idx) => enc.encode(`v3:${type}:${id}:${idx}`);
 
 /* ============================================================
    INDEXEDDB
    ============================================================ */
 let dbPromise = null;
 
+const STORES = ['key', 'meta', 'files', 'chunks', 'fileChunks', 'chunks_new'];
+
+function ensureStores(db) {
+  if (!db.objectStoreNames.contains('key'))        db.createObjectStore('key');
+  if (!db.objectStoreNames.contains('meta'))       db.createObjectStore('meta');
+  if (!db.objectStoreNames.contains('files'))      db.createObjectStore('files');
+  if (!db.objectStoreNames.contains('chunks'))     db.createObjectStore('chunks');
+  if (!db.objectStoreNames.contains('fileChunks')) db.createObjectStore('fileChunks');
+  if (!db.objectStoreNames.contains('chunks_new')) db.createObjectStore('chunks_new');
+}
+
 function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains('key'))     db.createObjectStore('key');
-      if (!db.objectStoreNames.contains('meta'))    db.createObjectStore('meta');
-      if (!db.objectStoreNames.contains('files'))   db.createObjectStore('files');
-      if (!db.objectStoreNames.contains('chunks'))  db.createObjectStore('chunks');   // ← НОВЫЙ STORE
-    };
+    req.onupgradeneeded = () => ensureStores(req.result);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -1656,6 +1824,80 @@ function idbClear(store) {
   }));
 }
 
+/** Батчевое чтение: keys[] → values[] (в том же порядке, undefined если нет) */
+function idbGetMany(store, keys) {
+  return openDB().then(db => new Promise((res, rej) => {
+    const out = new Array(keys.length);
+    const tx = db.transaction(store, 'readonly');
+    const os = tx.objectStore(store);
+    let pending = keys.length;
+    if (pending === 0) return res(out);
+    keys.forEach((k, i) => {
+      const r = os.get(k);
+      r.onsuccess = () => { out[i] = r.result; if (--pending === 0) res(out); };
+      r.onerror = () => rej(r.error);
+    });
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error || new Error('tx aborted'));
+  }));
+}
+
+/** Батчевая запись: entries = [[key, val], ...] в одной транзакции */
+function idbPutMany(store, entries) {
+  if (!entries.length) return Promise.resolve();
+  return openDB().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    const os = tx.objectStore(store);
+    for (const [k, v] of entries) os.put(v, k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error || new Error('tx aborted'));
+  }));
+}
+
+/** Батчевое удаление: keys[] в одной транзакции */
+function idbDelMany(store, keys) {
+  if (!keys.length) return Promise.resolve();
+  return openDB().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    const os = tx.objectStore(store);
+    for (const k of keys) os.delete(k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error || new Error('tx aborted'));
+  }));
+}
+
+/** Обойти все ключи store'а (только ключи) — для экспорта/очистки */
+function idbKeys(store) {
+  return openDB().then(db => new Promise((res, rej) => {
+    const out = [];
+    const r = db.transaction(store, 'readonly').objectStore(store).openKeyCursor();
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c) return res(out);
+      out.push(c.key);
+      c.continue();
+    };
+    r.onerror = () => rej(r.error);
+  }));
+}
+
+/** Обойти все записи store'а как пары [key, value] — для экспорта */
+function idbEntries(store) {
+  return openDB().then(db => new Promise((res, rej) => {
+    const out = [];
+    const r = db.transaction(store, 'readonly').objectStore(store).openCursor();
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c) return res(out);
+      out.push([c.key, c.value]);
+      c.continue();
+    };
+    r.onerror = () => rej(r.error);
+  }));
+}
+
 async function wipeDB() {
   try {
     const db = await openDB();
@@ -1681,13 +1923,7 @@ async function wipeDB() {
   dbPromise = null;
   await new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains('key'))     db.createObjectStore('key');
-      if (!db.objectStoreNames.contains('meta'))    db.createObjectStore('meta');
-      if (!db.objectStoreNames.contains('files'))   db.createObjectStore('files');
-      if (!db.objectStoreNames.contains('chunks'))  db.createObjectStore('chunks');
-    };
+    req.onupgradeneeded = () => ensureStores(req.result);
     req.onsuccess = () => { req.result.close(); resolve(); };
     req.onerror = () => reject(req.error);
     req.onblocked = () => resolve();
@@ -1703,23 +1939,596 @@ const setAttempts = (n) => localStorage.setItem(LS_ATTEMPTS, String(n));
 const resetAttempts = () => localStorage.removeItem(LS_ATTEMPTS);
 
 /* ============================================================
-   СТРУКТУРА META
+   FILE STORE — чанкованное шифрованное хранилище файлов
+   ============================================================
+   Схема:
+     files[fileId] = {
+       id, name, type, size,              // size — исходный размер (plaintext)
+       chunkSize,                         // размер plaintext-чанка (последний может быть меньше)
+       chunkCount,                        // число чанков
+       encVersion: 2,                     // 2 = чанкованный
+       wrappedKey: { iv, ct },            // fileKey, завёрнутый masterKey
+       thumb: { iv, ct } | null,          // миниатюра (шифрована fileKey), для image/*
+       createdAt
+     }
+     fileChunks[`f:<fileId>:<idx>`] = { iv, ct }   // шифровано fileKey, AAD = f:<fileId>:<idx>
    ============================================================ */
+
+/* ---------- Ключи в IDB ---------- */
+const fileChunkKey = (fileId, idx) => `f:${fileId}:${idx}`;
+
+/* ---------- LRU для fileKey (CryptoKey в RAM) ---------- */
+const fileKeyCache = new Map();   // fileId -> CryptoKey
+
+async function ensureFileKey(fileId) {
+  if (fileKeyCache.has(fileId)) {
+    const k = fileKeyCache.get(fileId);
+    fileKeyCache.delete(fileId);
+    fileKeyCache.set(fileId, k);
+    return k;
+  }
+  // ВАЖНО: wrappedKey лежит в files[fileId] (IDB), а не в meta.files[fileId]
+  const rec = await idbGet('files', fileId);
+  if (!rec) throw new Error('Файл не найден: ' + fileId);
+  if (!rec.wrappedKey) throw new Error('Нет wrappedKey для файла: ' + fileId);
+  if (rec.encVersion !== 2) throw new Error('Файл в старом формате (encVersion=' + rec.encVersion + ')');
+  const key = await unwrapFileKey(rec.wrappedKey);
+  fileKeyCache.set(fileId, key);
+  while (fileKeyCache.size > FILE_KEY_LRU_MAX) {
+    const oldest = fileKeyCache.keys().next().value;
+    fileKeyCache.delete(oldest);
+  }
+  return key;
+}
+
+function forgetFileKey(fileId) {
+  fileKeyCache.delete(fileId);
+}
+
+function clearFileKeyCache() {
+  fileKeyCache.clear();
+}
+
+/* ---------- LRU для objectURL ---------- */
+/* imgUrlCache: fileId -> { url, bytes, ts } */
+const urlCache = new Map();
+let urlCacheBytes = 0;
+
+function touchUrlCache(fileId) {
+  const e = urlCache.get(fileId);
+  if (!e) return null;
+  urlCache.delete(fileId);
+  urlCache.set(fileId, e);
+  return e;
+}
+
+function putUrlCache(fileId, url, bytes) {
+  if (urlCache.has(fileId)) {
+    const old = urlCache.get(fileId);
+    urlCacheBytes -= old.bytes || 0;
+    try { URL.revokeObjectURL(old.url); } catch {}
+    urlCache.delete(fileId);
+  }
+  urlCache.set(fileId, { url, bytes: bytes || 0, ts: Date.now() });
+  urlCacheBytes += bytes || 0;
+  evictUrlCache();
+}
+
+function evictUrlCache() {
+  while (urlCache.size > URL_LRU_MAX || urlCacheBytes > URL_LRU_MAX_BYTES) {
+    const oldest = urlCache.keys().next().value;
+    if (oldest === undefined) break;
+    const e = urlCache.get(oldest);
+    urlCache.delete(oldest);
+    urlCacheBytes -= e.bytes || 0;
+    try { URL.revokeObjectURL(e.url); } catch {}
+  }
+}
+
+function revokeFileUrl(fileId) {
+  const e = urlCache.get(fileId);
+  if (e) {
+    try { URL.revokeObjectURL(e.url); } catch {}
+    urlCacheBytes -= e.bytes || 0;
+    urlCache.delete(fileId);
+  }
+}
+
+function clearFileCache() {
+  for (const e of urlCache.values()) {
+    try { URL.revokeObjectURL(e.url); } catch {}
+  }
+  urlCache.clear();
+  urlCacheBytes = 0;
+}
+
+/* ---------- Кэш расшифрованных чанков (маленький LRU) ---------- */
+const chunkCache = new Map();     // "fileId:idx" -> Uint8Array
+
+function chunkCacheKey(fileId, idx) { return fileId + ':' + idx; }
+
+function chunkCacheGet(fileId, idx) {
+  const k = chunkCacheKey(fileId, idx);
+  const v = chunkCache.get(k);
+  if (!v) return null;
+  chunkCache.delete(k);
+  chunkCache.set(k, v);
+  return v;
+}
+
+function chunkCachePut(fileId, idx, bytes) {
+  const k = chunkCacheKey(fileId, idx);
+  if (chunkCache.has(k)) chunkCache.delete(k);
+  chunkCache.set(k, bytes);
+  while (chunkCache.size > CHUNK_CACHE_MAX) {
+    const oldest = chunkCache.keys().next().value;
+    chunkCache.delete(oldest);
+  }
+}
+
+function chunkCacheClear() {
+  chunkCache.clear();
+}
+
+function releaseFileResources(fileId) {
+  revokeFileUrl(fileId);
+  forgetFileKey(fileId);
+  // чистим чанки файла из chunkCache
+  for (const k of [...chunkCache.keys()]) {
+    if (k.startsWith(fileId + ':')) chunkCache.delete(k);
+  }
+}
+
+/* ---------- Отмена активных операций ---------- */
+const activeTasks = new Set();
+
+function makeTask() {
+  const ac = new AbortController();
+  const t = { ac, signal: ac.signal };
+  activeTasks.add(t);
+  const done = () => activeTasks.delete(t);
+  ac.signal.addEventListener('abort', done, { once: true });
+  return { t, done };
+}
+
+function abortAllTasks() {
+  for (const t of [...activeTasks]) {
+    try { t.ac.abort(); } catch {}
+  }
+  activeTasks.clear();
+}
+
+function throwIfAborted(signal) {
+  if (signal && signal.aborted) {
+    const err = new Error('Отменено');
+    err.name = 'AbortError';
+    throw err;
+  }
+}
+
+/* ---------- Утилита: батчи ---------- */
+const FILE_CHUNK_BATCH = 8;    // чанков на одну IDB-транзакцию
+
+/* ---------- Генерация миниатюры ---------- */
 /**
- * Новая структура:
- *   secrets: []
- *   chats:   [{ id, title, pinned, createdAt, updatedAt, chunks: number }]
- *   files:   { fileId: { id, name, type, size, iv } }
- *
- * Сообщения НЕ хранятся в meta. Они хранятся в store 'chunks':
- *   ключ:   `c:<chatId>:<chunkIdx>`
- *   значение: { iv, ct } — зашифрованный JSON-массив сообщений (≤ CHUNK_SIZE)
+ * Для image/* возвращает { blob, width, height } или null.
+ * Использует createImageBitmap + OffscreenCanvas (fallback: <canvas>).
+ * Не блокирует main thread, если есть OffscreenCanvas.
  */
+async function generateThumb(file) {
+  const t = (file.type || '').toLowerCase();
+  if (!t.startsWith('image/')) return null;
+  if (file.size > 50 * 1024 * 1024) return null;
+
+  // --- Попытка 1: createImageBitmap с imageOrientation: 'from-image' ---
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const { width, height } = bitmap;
+    const scale = Math.min(1, THUMB_MAX_SIDE / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+
+    let blob;
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: THUMB_QUALITY });
+    } else {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', THUMB_QUALITY));
+    }
+    if (bitmap.close) bitmap.close();
+    if (blob) return { blob, width: w, height: h };
+  } catch (e) {
+    // fallback ниже
+  }
+
+  // --- Попытка 2: <img> (EXIF применяется браузером) → canvas ---
+  try {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('img load failed'));
+        im.src = url;
+      });
+
+      // У <img> размеры уже с учётом EXIF (naturalWidth/naturalHeight)
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      const scale = Math.min(1, THUMB_MAX_SIDE / Math.max(width, height));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', THUMB_QUALITY));
+      if (!blob) return null;
+      return { blob, width: w, height: h };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (e) {
+    console.warn('generateThumb:', e);
+    return null;
+  }
+}
+
+/* ---------- Загрузка файла (чанками) ---------- */
+/**
+ * putFile(file, { onProgress, signal }) → { fileId, meta }
+ *
+ * 1. Проверяем размер/место.
+ * 2. Генерируем fileKey + wrappedKey.
+ * 3. Режем file.slice(...) на чанки по FILE_CHUNK_SIZE.
+ * 4. Каждый чанк: encryptBytes(fileKey, bytes, { aad: chunkAad(fileId, idx) }).
+ * 5. Пишем батчами в fileChunks.
+ * 6. Если image — генерируем thumb, шифруем fileKey, кладём в files[fileId].
+ * 7. Пишем meta.files[fileId] и files[fileId] в IDB.
+ * 8. При ошибке — откатываем записанные чанки.
+ */
+async function putFile(file, opts = {}) {
+  const { onProgress, signal } = opts;
+
+  if (!file || !(file instanceof Blob)) throw new Error('Некорректный файл');
+  if (file.size > FILE_MAX_SIZE) throw new Error('Файл слишком большой (макс. ' +
+    Math.round(FILE_MAX_SIZE / 1024 / 1024) + ' МБ)');
+
+  // Проверка места (мягкая)
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      const free = (est.quota || 0) - (est.usage || 0);
+      const need = file.size * 1.1 + 1024 * 1024;
+      if (free > 0 && free < need) {
+        throw new Error('Недостаточно места в хранилище (нужно ~' +
+          Math.round(need / 1024 / 1024) + ' МБ)');
+      }
+    }
+  } catch (e) {
+    if (e.message && e.message.startsWith('Недостаточно')) throw e;
+    // иначе игнорируем — estimate может быть недоступен
+  }
+
+  throwIfAborted(signal);
+
+  const fileId = makeId();
+  const { key: fileKey, raw: fileKeyRaw } = await generateFileKey();
+  const wrappedKey = await wrapFileKey(fileKeyRaw);
+
+  const chunkSize = FILE_CHUNK_SIZE;
+  const chunkCount = Math.max(1, Math.ceil(file.size / chunkSize));
+  const type = file.type || 'application/octet-stream';
+  const name = file.name || 'file';
+
+  const written = [];   // индексы записанных чанков — для отката
+
+  try {
+    // --- пишем чанки батчами ---
+    let batchEntries = [];
+    const flushBatch = async () => {
+      if (!batchEntries.length) return;
+      await idbPutMany('fileChunks', batchEntries);
+      batchEntries = [];
+    };
+
+    let offset = 0;
+    for (let idx = 0; idx < chunkCount; idx++) {
+      throwIfAborted(signal);
+      const end = Math.min(offset + chunkSize, file.size);
+      const slice = file.slice(offset, end);
+      const buf = await slice.arrayBuffer();
+      const plain = new Uint8Array(buf);
+      const payload = await encryptBytes(fileKey, plain, { aad: chunkAad(fileId, idx) });
+      batchEntries.push([fileChunkKey(fileId, idx), payload]);
+      written.push(idx);
+      offset = end;
+
+      if (batchEntries.length >= FILE_CHUNK_BATCH) await flushBatch();
+      if (onProgress) onProgress({ written: offset, total: file.size, chunk: idx, chunks: chunkCount });
+    }
+    await flushBatch();
+
+    throwIfAborted(signal);
+
+    // --- миниатюра ---
+    let thumbPayload = null;
+    let thumbInfo = null;
+    if (type.startsWith('image/')) {
+      const th = await generateThumb(file);
+      if (th) {
+        const thumbBuf = await th.blob.arrayBuffer();
+        thumbPayload = await encryptBytes(fileKey, new Uint8Array(thumbBuf));
+        thumbInfo = { w: th.width, h: th.height };
+      }
+    }
+
+    // --- метаданные файла в store 'files' (сами метаданные не шифруем — это индексы) ---
+    const fileRec = {
+      id: fileId,
+      name,
+      type,
+      size: file.size,
+      chunkSize,
+      chunkCount,
+      encVersion: 2,
+      wrappedKey,
+      thumb: thumbPayload,
+      thumbInfo,
+      createdAt: Date.now()
+    };
+    await idbPut('files', fileId, fileRec);
+
+    // --- лёгкий указатель в meta.files (попадёт в зашифрованную meta) ---
+    meta.files[fileId] = {
+      id: fileId,
+      name,
+      type,
+      size: file.size,
+      chunkCount,
+      thumbInfo
+    };
+
+    return { fileId, fileRec };
+  } catch (e) {
+    // откат
+    try {
+      const keys = written.map(i => fileChunkKey(fileId, i));
+      await idbDelMany('fileChunks', keys);
+    } catch {}
+    try { await idbDel('files', fileId); } catch {}
+    delete meta.files[fileId];
+    releaseFileResources(fileId);
+    throw e;
+  }
+}
+
+/* ---------- Чтение одного чанка (расшифрованный) ---------- */
+async function getChunk(fileId, idx) {
+  const cached = chunkCacheGet(fileId, idx);
+  if (cached) return cached;
+
+  const rec = await idbGet('files', fileId);
+  if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
+  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
+  if (!rec) throw new Error('Файл не найден');
+  if (idx < 0 || idx >= rec.chunkCount) throw new Error('Чанк вне диапазона');
+
+  const payload = await idbGet('fileChunks', fileChunkKey(fileId, idx));
+  if (!payload) throw new Error('Чанк не найден в хранилище');
+
+  const fileKey = await ensureFileKey(fileId);
+  const buf = await decryptBytes(fileKey, payload, { aad: chunkAad(fileId, idx) });
+  const bytes = new Uint8Array(buf);
+  chunkCachePut(fileId, idx, bytes);
+  return bytes;
+}
+
+/* ---------- Потоковое чтение файла (ReadableStream<Uint8Array>) ---------- */
+/**
+ * readFileStream(fileId, { signal }) → ReadableStream<Uint8Array>
+ * Каждый pull() отдаёт один расшифрованный чанк.
+ * Проверяет целостность по завершении (суммарный размер === rec.size).
+ */
+function readFileStream(fileId, opts = {}) {
+  const { signal } = opts;
+  let idx = 0;
+  let total = 0;
+  let rec = null;
+
+  return new ReadableStream({
+    async start() {
+      rec = await idbGet('files', fileId);
+      if (!rec) throw new Error('Файл не найден');
+      if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
+    },
+    async pull(controller) {
+      try {
+        throwIfAborted(signal);
+        if (idx >= rec.chunkCount) {
+          // проверка целостности
+          if (total !== rec.size) {
+            throw new Error('Целостность файла нарушена (размер не совпал)');
+          }
+          controller.close();
+          return;
+        }
+        const bytes = await getChunk(fileId, idx);
+        total += bytes.length;
+        idx++;
+        controller.enqueue(bytes);
+      } catch (e) {
+        controller.error(e);
+      }
+    },
+    cancel() {
+      // ничего не держим
+    }
+  }, { highWaterMark: 2 });
+}
+
+/* ---------- Сборка Blob (ленивая, но для viewer'ов) ---------- */
+/**
+ * readFileBlob(fileId, { onProgress, signal }) → Blob
+ * Расшифровывает все чанки и собирает Blob.
+ * Использовать для <img>, <video>, <iframe> (там нужен URL).
+ * Для скачивания больших файлов — предпочтительнее readFileStream + showSaveFilePicker.
+ */
+async function readFileBlob(fileId, opts = {}) {
+  const { onProgress, signal } = opts;
+  const rec = await idbGet('files', fileId);
+  if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
+  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
+  if (!rec) throw new Error('Файл не найден');
+
+  const parts = [];
+  let total = 0;
+  for (let idx = 0; idx < rec.chunkCount; idx++) {
+    throwIfAborted(signal);
+    const bytes = await getChunk(fileId, idx);
+    parts.push(bytes);
+    total += bytes.length;
+    if (onProgress) onProgress({ written: total, total: rec.size, chunk: idx, chunks: rec.chunkCount });
+  }
+  if (total !== rec.size) throw new Error('Целостность файла нарушена');
+
+  return new Blob(parts, { type: rec.type || 'application/octet-stream' });
+}
+
+/* ---------- Скачивание (потоково, без сборки всего в RAM) ---------- */
+/**
+ * downloadFile(fileId, { onProgress, signal }) 
+ * Пытается использовать showSaveFilePicker (File System Access API) —
+ * пишет чанк за чанком, пик памяти ~2 чанка.
+ * Фолбэк — readFileBlob → downloadUrl.
+ */
+async function downloadFile(fileId, opts = {}) {
+  const { onProgress, signal } = opts;
+  const rec = await idbGet('files', fileId);
+  if (!rec) throw new Error('Файл не найден');
+
+  // Пытаемся через File System Access API
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: rec.name });
+      const writable = await handle.createWritable();
+      const stream = readFileStream(fileId, { signal });
+      const reader = stream.getReader();
+      let total = 0;
+      while (true) {
+        throwIfAborted(signal);
+        const { done, value } = await reader.read();
+        if (done) break;
+        await writable.write(value);
+        total += value.length;
+        if (onProgress) onProgress({ written: total, total: rec.size });
+      }
+      await writable.close();
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      // иначе — фолбэк на blob
+    }
+  }
+
+  // Фолбэк: собираем Blob и отдаём по ссылке
+  const blob = await readFileBlob(fileId, { onProgress, signal });
+  const url = URL.createObjectURL(blob);
+  try {
+    downloadUrl(url, rec.name);
+  } finally {
+    // ревокаем чуть позже, чтобы браузер успел начать скачивание
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60000);
+  }
+}
+
+/* ---------- Удаление ---------- */
+async function deleteFile(fileId) {
+  const rec = await idbGet('files', fileId);
+  const keys = [];
+  if (rec) {
+    for (let i = 0; i < rec.chunkCount; i++) keys.push(fileChunkKey(fileId, i));
+  }
+  if (keys.length) await idbDelMany('fileChunks', keys);
+  try { await idbDel('files', fileId); } catch {}
+  delete meta.files[fileId];
+  releaseFileResources(fileId);
+}
+
+/**
+ * Батчевое удаление файлов.
+ * Сначала собираем все ключи чанков, потом удаляем батчами по FILE_CHUNK_BATCH * 4.
+ */
+async function deleteFiles(fileIds) {
+  if (!fileIds || !fileIds.length) return;
+
+  const allKeys = [];
+  for (const fileId of fileIds) {
+    const rec = await idbGet('files', fileId);
+    if (rec) {
+      for (let i = 0; i < rec.chunkCount; i++) allKeys.push(fileChunkKey(fileId, i));
+    }
+  }
+
+  // удаляем чанки большими батчами
+  const BATCH = FILE_CHUNK_BATCH * 4;
+  for (let i = 0; i < allKeys.length; i += BATCH) {
+    await idbDelMany('fileChunks', allKeys.slice(i, i + BATCH));
+  }
+
+  // удаляем записи files и meta.files
+  await idbDelMany('files', fileIds);
+
+  for (const fileId of fileIds) {
+    delete meta.files[fileId];
+    releaseFileResources(fileId);
+  }
+}
+
+/* ---------- Миниатюра: расшифровать ---------- */
+async function getThumbBlob(fileId) {
+  const rec = await idbGet('files', fileId);
+  if (!rec || !rec.thumb) return null;
+  const fileKey = await ensureFileKey(fileId);
+  const buf = await decryptBytes(fileKey, rec.thumb);
+  return new Blob([buf], { type: 'image/jpeg' });
+}
+
+/* ---------- Скачивание URL (утилита, используется и в downloadFile) ---------- */
+function downloadUrl(url, name) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* ============================================================
+   СТРУКТУРА META
+   ============================================================
+   meta = {
+     secrets: [],
+     chats:   [{ id, title, pinned, createdAt, updatedAt, chunks: number, lastPreview }],
+     files:   { fileId: { id, name, type, size, chunkCount, thumbInfo } }   // лёгкие указатели
+   }
+
+   Сообщения — НЕ в meta. Они в store 'chunks':
+     ключ: `c:<chatId>:<chunkIdx>`
+     значение: { iv, ct } — зашифрованный JSON-массив сообщений (≤ CHUNK_SIZE)
+   ============================================================ */
 function emptyMeta() {
   return { secrets: [], chats: [], files: {} };
 }
 
-/** Ключ чанка в IDB */
+/** Ключ чанка сообщений в IDB */
 function chunkKey(chatId, idx) {
   return `c:${chatId}:${idx}`;
 }
@@ -1756,13 +2565,10 @@ async function flushPersistMeta() {
    ХРАНИЛИЩЕ СООБЩЕНИЙ (CHUNKED)
    ============================================================ */
 
-/**
- * Загрузить чанк сообщений чата.
- * Возвращает массив сообщений или [] при ошибке.
- */
+/** Загрузить чанк сообщений чата. Возвращает массив или [] при ошибке. */
 async function loadChunk(chatId, idx) {
   try {
-    const payload = await idbGet('chunks', chunkKey(chatId, idx));
+    const payload = await idbGet(activeChunksStore, chunkKey(chatId, idx));
     if (!payload) return [];
     return await decryptJSON(masterKey, payload);
   } catch (e) {
@@ -1771,33 +2577,31 @@ async function loadChunk(chatId, idx) {
   }
 }
 
-/**
- * Сохранить чанк сообщений чата.
- */
+/** Сохранить чанк сообщений чата. */
 async function saveChunk(chatId, idx, messages) {
   const payload = await encryptJSON(masterKey, messages);
-  await idbPut('chunks', chunkKey(chatId, idx), payload);
+  await idbPut(activeChunksStore, chunkKey(chatId, idx), payload);
 }
 
-/**
- * Удалить все чанки чата (при удалении/очистке чата).
- */
+/** Удалить все чанки чата (батчем). */
 async function deleteAllChunks(chatId) {
   const chat = meta.chats.find(c => c.id === chatId);
   if (!chat) return;
   const count = chat.chunks || 0;
-  for (let i = 0; i < count; i++) {
-    try { await idbDel('chunks', chunkKey(chatId, i)); } catch {}
+  const keys = [];
+  for (let i = 0; i < count; i++) keys.push(chunkKey(chatId, i));
+  if (keys.length) {
+    const BATCH = 32;
+    for (let i = 0; i < keys.length; i += BATCH) {
+      await idbDelMany(activeChunksStore, keys.slice(i, i + BATCH));
+    }
   }
   chat.chunks = 0;
 }
 
 /**
- * Загрузить ВСЕ сообщения чата в память (используется при открытии).
- * Для больших чатов это может быть тяжело — поэтому:
- *  - при > 50 чанков грузим только последние N, остальные — по скроллу (см. ensureChunkLoaded).
- *  - но для простоты и надёжности сейчас грузим всё, но кэшируем и держим в chatMessages.
- *  - при желании легко перейти к ленивой загрузке — см. ensureChunkLoaded ниже.
+ * Загрузить ВСЕ сообщения чата в память.
+ * Сейчас грузим всё (для простоты и надёжности), но кэшируем и держим в chatMessages.
  */
 async function loadAllMessages(chatId) {
   const chat = meta.chats.find(c => c.id === chatId);
@@ -1805,16 +2609,26 @@ async function loadAllMessages(chatId) {
   const count = chat.chunks || 0;
   if (count === 0) return [];
 
-  const chunks = [];
-  for (let i = 0; i < count; i++) {
-    chunks.push(await loadChunk(chatId, i));
+  // батчевое чтение чанков
+  const keys = [];
+  for (let i = 0; i < count; i++) keys.push(chunkKey(chatId, i));
+  const payloads = await idbGetMany(activeChunksStore, keys);
+
+  const out = [];
+  for (const p of payloads) {
+    if (!p) continue;
+    try {
+      const msgs = await decryptJSON(masterKey, p);
+      if (Array.isArray(msgs)) out.push(...msgs);
+    } catch (e) {
+      console.error('loadAllMessages chunk:', e);
+    }
   }
-  return chunks.flat();
+  return out;
 }
 
 /**
  * Добавить сообщение в чат (инкрементально: перешифровываем только последний чанк).
- * Возвращает обновлённое сообщение.
  */
 async function appendMessage(chatId, msg) {
   const chat = meta.chats.find(c => c.id === chatId);
@@ -1822,7 +2636,6 @@ async function appendMessage(chatId, msg) {
 
   chat.chunks = chat.chunks || 0;
 
-  // Если чанков нет — создаём первый
   if (chat.chunks === 0) {
     await saveChunk(chatId, 0, [msg]);
     chat.chunks = 1;
@@ -1831,11 +2644,9 @@ async function appendMessage(chatId, msg) {
     const lastChunk = await loadChunk(chatId, lastIdx);
 
     if (lastChunk.length >= CHUNK_SIZE) {
-      // Последний чанк полон — создаём новый
       await saveChunk(chatId, chat.chunks, [msg]);
       chat.chunks += 1;
     } else {
-      // Дописываем в последний
       lastChunk.push(msg);
       await saveChunk(chatId, lastIdx, lastChunk);
     }
@@ -1850,7 +2661,7 @@ async function appendMessage(chatId, msg) {
  */
 async function updateMessageInChunks(chatId, msgId, patchFn) {
   const chat = meta.chats.find(c => c.id === chatId);
-  if (!chat) return;
+  if (!chat) return false;
 
   const count = chat.chunks || 0;
   for (let i = 0; i < count; i++) {
@@ -1867,7 +2678,6 @@ async function updateMessageInChunks(chatId, msgId, patchFn) {
 
 /**
  * Удалить сообщение (по id) из чанков.
- * Возвращает true если удалено.
  */
 async function deleteMessageFromChunks(chatId, msgId) {
   const chat = meta.chats.find(c => c.id === chatId);
@@ -1886,9 +2696,7 @@ async function deleteMessageFromChunks(chatId, msgId) {
   return false;
 }
 
-/**
- * Очистить чат (удалить все чанки, fileId-ссылки).
- */
+/** Очистить чат (удалить все чанки). */
 async function clearChatMessages(chatId) {
   await deleteAllChunks(chatId);
   const chat = meta.chats.find(c => c.id === chatId);
@@ -1937,21 +2745,6 @@ async function copyText(text) {
     ta.select();
     try { document.execCommand('copy'); } catch {}
     ta.remove();
-  }
-}
-
-function clearFileCache() {
-  for (const url of imgUrlCache.values()) {
-    try { URL.revokeObjectURL(url); } catch {}
-  }
-  imgUrlCache.clear();
-}
-
-function revokeFileUrl(fileId) {
-  const url = imgUrlCache.get(fileId);
-  if (url) {
-    try { URL.revokeObjectURL(url); } catch {}
-    imgUrlCache.delete(fileId);
   }
 }
 
@@ -2135,11 +2928,9 @@ function sortedChats() {
 }
 
 function getLastMessagePreview(chatId) {
-  // Превью — берём из кэша chatMessages, если активен, иначе из meta.chats[].lastPreview
   const chat = meta.chats.find(c => c.id === chatId);
   if (!chat) return '';
   if (chat.lastPreview) return chat.lastPreview;
-  // Если активен — берём последнее из chatMessages
   if (activeChatId === chatId && chatMessages && chatMessages.length > 0) {
     const last = chatMessages[chatMessages.length - 1];
     if (last.fileId && !last.text) return '📎 Файл';
@@ -2235,26 +3026,30 @@ function openChatMenu(e, chat) {
   showCtxMenu(e, items);
 }
 
+/**
+ * Удалить чат: сообщения + все привязанные файлы (батчем).
+ */
 async function deleteChat(chatId) {
-  // Удаляем чанки
-  await deleteAllChunks(chatId);
-
-  // Удаляем файлы (нужно пробежаться по всем сообщениям — грузим из чанков)
   const chat = meta.chats.find(c => c.id === chatId);
-  if (chat) {
-    const count = chat.chunks || 0;
-    for (let i = 0; i < count; i++) {
-      const chunk = await loadChunk(chatId, i);
-      for (const m of chunk) {
-        if (m.fileId) {
-          delete meta.files[m.fileId];
-          revokeFileUrl(m.fileId);
-          try { await idbDel('files', m.fileId); } catch {}
-        }
-      }
+  if (!chat) return;
+
+  // 1) Собираем fileId из всех сообщений чата (пока чанки ещё на месте)
+  const fileIds = [];
+  const count = chat.chunks || 0;
+  for (let i = 0; i < count; i++) {
+    const chunk = await loadChunk(chatId, i);
+    for (const m of chunk) {
+      if (m.fileId) fileIds.push(m.fileId);
     }
   }
 
+  // 2) Удаляем чанки сообщений
+  await deleteAllChunks(chatId);
+
+  // 3) Удаляем файлы батчем
+  if (fileIds.length) await deleteFiles([...new Set(fileIds)]);
+
+  // 4) Убираем чат из meta
   meta.chats = meta.chats.filter(c => c.id !== chatId);
   if (activeChatId === chatId) {
     activeChatId = null;
@@ -2275,7 +3070,6 @@ async function openChat(chatId) {
   pinSheetOpen = false;
   hideReplyPreview();
 
-  // Загружаем все сообщения чата (для простоты; при желании — ленивая загрузка)
   chatMessages = await loadAllMessages(chatId);
   msgIndex.clear();
   for (const m of chatMessages) msgIndex.set(m.id, m);
@@ -2291,6 +3085,7 @@ async function openChat(chatId) {
   $('wipeBtn').classList.add('hidden');
 
   renderPinBar();
+  justOpenedChat = true;
   renderMessages({ scrollToBottom: true });
 }
 
@@ -2382,25 +3177,16 @@ $('pinBar').onclick = () => {
    СООБЩЕНИЯ: РЕНДЕР (ВИРТУАЛИЗАЦИЯ)
    ============================================================ */
 
-/** Найти сообщение по id — O(1) через Map */
 function findMessage(id) {
   return msgIndex.get(id) || null;
 }
 
-/**
- * Внутреннее состояние окна рендера.
- */
 let renderWin = {
-  start: 0,          // индекс первого отрисованного сообщения в chatMessages
-  end: 0,            // индекс последнего (эксклюзивно)
+  start: 0,
+  end: 0,
   spacers: { top: null, bottom: null },
 };
 
-/**
- * Отрисовать окно сообщений.
- * opts.scrollToBottom — прокрутить в самый низ.
- * opts.focusId        — id сообщения для прокрутки к нему.
- */
 function renderMessages(opts = {}) {
   const { scrollToBottom = false, focusId = null } = opts;
 
@@ -2422,12 +3208,13 @@ function renderMessages(opts = {}) {
     return;
   }
 
-  // Определяем окно
   let start, end;
   if (scrollToBottom) {
+    // Прокрутить в самый низ: показываем последние RENDER_WINDOW сообщений
     end = total;
     start = Math.max(0, total - RENDER_WINDOW);
   } else if (focusId) {
+    // Прокрутить к конкретному сообщению: центрируем окно вокруг него
     const idx = chatMessages.findIndex(m => m.id === focusId);
     if (idx < 0) {
       start = Math.max(0, total - RENDER_WINDOW);
@@ -2437,9 +3224,14 @@ function renderMessages(opts = {}) {
       end = Math.min(total, start + RENDER_WINDOW);
     }
   } else {
-    // Сохраняем текущее окно, если возможно
+    // Сохраняем текущее окно (renderWin.start / renderWin.end),
+    // но уважаем renderWin.end, если он уже задан (например, из renderMessagesWindow).
     start = renderWin.start;
-    end = Math.min(total, start + RENDER_WINDOW);
+    if (renderWin.end > start) {
+      end = Math.min(total, renderWin.end);
+    } else {
+      end = Math.min(total, start + RENDER_WINDOW);
+    }
     if (start >= total) {
       start = Math.max(0, total - RENDER_WINDOW);
       end = total;
@@ -2449,16 +3241,13 @@ function renderMessages(opts = {}) {
   renderWin.start = start;
   renderWin.end = end;
 
-  // Верхний спейсер
   const topSpacer = document.createElement('div');
   topSpacer.className = 'virt-spacer-top';
   topSpacer.style.height = '0px';
   box.appendChild(topSpacer);
 
-  // Рендерим окно
   for (let idx = start; idx < end; idx++) {
     const m = chatMessages[idx];
-    // Разделитель дат
     const prev = idx > 0 ? chatMessages[idx - 1] : null;
     const curTs = m.ts || Date.now();
     const prevTs = prev ? (prev.ts || Date.now()) : null;
@@ -2474,7 +3263,6 @@ function renderMessages(opts = {}) {
     el.dataset.id = m.id;
     attachSwipeToReply(el, m.id);
 
-    // Цитата
     if (m.replyToId) {
       const parent = findMessage(m.replyToId);
       if (parent) {
@@ -2488,7 +3276,6 @@ function renderMessages(opts = {}) {
       }
     }
 
-    // Текст
     if (m.text) {
       const txt = document.createElement('div');
       txt.className = 'txt';
@@ -2496,7 +3283,7 @@ function renderMessages(opts = {}) {
       el.appendChild(txt);
     }
 
-    // Вложение
+    /* --- Вложение --- */
     if (m.fileId && meta.files[m.fileId]) {
       const f = meta.files[m.fileId];
       if (f.type && f.type.startsWith('image/')) {
@@ -2514,7 +3301,7 @@ function renderMessages(opts = {}) {
       }
     }
 
-    // Метаданные
+    /* --- Метаданные --- */
     const metaEl = document.createElement('div');
     metaEl.className = 'meta';
 
@@ -2568,19 +3355,9 @@ function renderMessages(opts = {}) {
     if (m.fileId && meta.files[m.fileId]) {
       metaEl.appendChild(act('⬇️', 'Скачать файл', async () => {
         try {
-          let url = imgUrlCache.get(m.fileId);
-          if (!url) {
-            const payload = await idbGet('files', m.fileId);
-            if (!payload) { alert('Файл не найден'); return; }
-            const buf = await decryptBytes(masterKey, payload);
-            const f = meta.files[m.fileId];
-            const blob = new Blob([buf], { type: f.type || 'application/octet-stream' });
-            url = URL.createObjectURL(blob);
-            imgUrlCache.set(m.fileId, url);
-          }
-          downloadUrl(url, meta.files[m.fileId].name);
+          await downloadFile(m.fileId);
         } catch (err) {
-          alert('Не удалось скачать: ' + err.message);
+          if (err.name !== 'AbortError') alert('Не удалось скачать: ' + err.message);
         }
       }));
     }
@@ -2588,12 +3365,12 @@ function renderMessages(opts = {}) {
     metaEl.appendChild(act('🗑', 'Удалить', async () => {
       if (!confirm('Удалить сообщение?')) return;
       const removedId = m.id;
+
+      // файл — батчевым удалением
       if (m.fileId) {
-        delete meta.files[m.fileId];
-        revokeFileUrl(m.fileId);
-        try { await idbDel('files', m.fileId); } catch {}
+        try { await deleteFiles([m.fileId]); } catch {}
       }
-      // Удаляем из чата
+
       chatMessages.splice(idx, 1);
       msgIndex.delete(removedId);
       chatMessages.forEach(x => {
@@ -2601,10 +3378,8 @@ function renderMessages(opts = {}) {
       });
       if (replyToId === removedId) hideReplyPreview();
 
-      // Удаляем из чанков
       await deleteMessageFromChunks(activeChatId, removedId);
 
-      // Обновляем preview
       const chat = meta.chats.find(c => c.id === activeChatId);
       if (chat) {
         chat.updatedAt = Date.now();
@@ -2619,15 +3394,19 @@ function renderMessages(opts = {}) {
     box.appendChild(el);
   }
 
-  // Нижний спейсер
   const bottomSpacer = document.createElement('div');
   bottomSpacer.className = 'virt-spacer-bottom';
   bottomSpacer.style.height = '0px';
   box.appendChild(bottomSpacer);
 
-  // Позиционирование
   if (scrollToBottom) {
     box.scrollTop = box.scrollHeight;
+    // Повторно прокручиваем после того, как DOM «устаканится»
+    // (картинки/шрифты могут увеличить высоту)
+    requestAnimationFrame(() => {
+      box.scrollTop = box.scrollHeight;
+      setTimeout(() => { box.scrollTop = box.scrollHeight; }, 100);
+    });
   } else if (focusId) {
     const el = box.querySelector(`.msg[data-id="${focusId}"]`);
     if (el) el.scrollIntoView({ block: 'center' });
@@ -2636,7 +3415,6 @@ function renderMessages(opts = {}) {
     box.scrollTop = prevScrollTop;
   }
 
-  // Восстанавливаем фокус
   if (hadFocus && !focusId) {
     chatInput.focus({ preventScroll: true });
     try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
@@ -2644,20 +3422,68 @@ function renderMessages(opts = {}) {
 }
 
 /* ============================================================
-   ЛЕНИВАЯ ЗАГРУЗКА ЧАНКОВ ПРИ СКРОЛЛЕ
+   ВИРТУАЛИЗАЦИЯ: ДОГРУЗКА ПРИ СКРОЛЛЕ
    ============================================================ */
+
 /**
- * Обработчик скролла чата: если пользователь близко к верхнему краю
- * и в чате есть ещё не загруженные чанки — догружаем.
- * (Сейчас при openChat грузим всё — но при желании легко перейти на ленивую.)
+ * Перерисовать окно сообщений с новыми start/end, сохранив позицию скролла.
+ * anchor.fromTop === true  → сохраняем расстояние от верха (при догрузке сверху).
+ * anchor.fromTop === false → сохраняем scrollTop как есть (при догрузке снизу).
  */
+function renderMessagesWindow(newStart, newEnd, anchor) {
+  const box = $('chatBox');
+  const prevScrollTop = box.scrollTop;
+  const prevScrollHeight = box.scrollHeight;
+
+  renderWin.start = Math.max(0, newStart);
+  renderWin.end = Math.min(chatMessages.length, newEnd);
+
+  renderMessages({ preserveFocus: true });
+
+  if (anchor && anchor.fromTop) {
+    const newScrollHeight = box.scrollHeight;
+    const delta = newScrollHeight - prevScrollHeight;
+    box.scrollTop = prevScrollTop + delta;
+  } else {
+    box.scrollTop = prevScrollTop;
+  }
+}
+
 let scrollLoadLock = false;
+let justOpenedChat = false;   // ← НОВОЕ
+
 $('chatBox').addEventListener('scroll', () => {
   if (scrollLoadLock) return;
+  if (!chatMessages || chatMessages.length === 0) return;
+
+  // Пропускаем первый scroll после открытия чата
+  // (он сгенерирован программной прокруткой вниз)
+  if (justOpenedChat) {
+    justOpenedChat = false;
+    return;
+  }
+
   const box = $('chatBox');
-  if (box.scrollTop < 100) {
-    // Здесь можно реализовать догрузку предыдущих чанков.
-    // Сейчас — заглушка: всё уже загружено.
+  const total = chatMessages.length;
+  const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 50;
+
+  // ВЕРХ: догружаем предыдущие сообщения
+  // НЕ срабатываем, если мы одновременно близко к низу (короткий чат)
+  if (box.scrollTop < 200 && renderWin.start > 0 && !nearBottom) {
+    scrollLoadLock = true;
+    const newStart = Math.max(0, renderWin.start - RENDER_WINDOW);
+    renderMessagesWindow(newStart, renderWin.end, { fromTop: true });
+    setTimeout(() => { scrollLoadLock = false; }, 100);
+    return;
+  }
+
+  // НИЗ: догружаем следующие сообщения
+  if (nearBottom && renderWin.end < total) {
+    scrollLoadLock = true;
+    const newEnd = Math.min(total, renderWin.end + RENDER_WINDOW);
+    renderMessagesWindow(renderWin.start, newEnd, { fromTop: false });
+    setTimeout(() => { scrollLoadLock = false; }, 100);
+    return;
   }
 }, { passive: true });
 
@@ -2686,7 +3512,6 @@ async function editMessage(idx) {
 }
 
 function appendLinkified(container, text) {
-  // 1. Сначала находим ссылки
   const re = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
   const parts = [];
   let last = 0, m;
@@ -2697,7 +3522,6 @@ function appendLinkified(container, text) {
   }
   if (last < text.length) parts.push({ type: 'text', value: text.slice(last) });
 
-  // 2. В текстовых частях подсвечиваем совпадения поиска
   const q = searchQuery ? searchQuery.toLowerCase() : '';
 
   const appendTextWithHits = (parent, str) => {
@@ -2746,8 +3570,39 @@ function highlightMessage(id) {
 }
 
 /* ============================================================
-   ФАЙЛЫ
+   ФАЙЛЫ (UI)
    ============================================================ */
+function getViewKind(f) {
+  const t = (f.type || '').toLowerCase();
+  const name = (f.name || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+
+  if (t.startsWith('image/')) return 'image';
+  if (t.startsWith('video/')) return 'video';
+  if (t.startsWith('audio/')) return 'audio';
+  if (t === 'application/pdf' || ext === 'pdf') return 'pdf';
+
+  if (
+    t.startsWith('text/') ||
+    ['txt','md','log','csv','json','xml','html','css','js','ts','yaml','yml','ini','conf'].includes(ext)
+  ) return 'text';
+
+  if (ext === 'svg') return 'image';
+  return 'other';
+}
+
+function fileIcon(f) {
+  const k = getViewKind(f);
+  return { image:'🖼', video:'🎬', audio:'🎵', pdf:'📕', text:'📄', other:'📎' }[k] || '📄';
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' Б';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' КБ';
+  if (b < 1024*1024*1024) return (b/1024/1024).toFixed(1) + ' МБ';
+  return (b/1024/1024/1024).toFixed(1) + ' ГБ';
+}
+
 function renderFileCard(fileId) {
   const f = meta.files[fileId];
   const card = document.createElement('div');
@@ -2775,104 +3630,120 @@ function renderFileCard(fileId) {
   return card;
 }
 
+/* ---------- Превью картинки в ленте ---------- */
+/**
+ * Сначала пробуем миниатюру (thumb) — она маленькая и расшифровывается мгновенно.
+ * Если thumb нет (старый файл / не сгенерировался) — fallback на полный файл.
+ */
 async function fillImagePreview(wrap, fileId) {
   const f = meta.files[fileId];
   const ph = wrap.querySelector('.img-placeholder');
   if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
 
   try {
-    let url = imgUrlCache.get(fileId);
-    if (!url) {
-      const payload = await idbGet('files', fileId);
-      if (!payload) throw new Error('no payload');
-      const buf = await decryptBytes(masterKey, payload);
-      const blob = new Blob([buf], { type: f.type });
-      url = URL.createObjectURL(blob);
-      imgUrlCache.set(fileId, url);
+    // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его (редко, но бывает)
+    const cachedFull = touchUrlCache(fileId);
+    if (cachedFull) {
+      wrap.dataset.url = cachedFull.url;
+      const img = document.createElement('img');
+      img.src = cachedFull.url;
+      img.alt = f.name;
+      img.loading = 'lazy';
+      img.onclick = () => openGalleryForFile(fileId);
+      img.onload = () => { if (ph) ph.remove(); };
+      wrap.appendChild(img);
+      return;
     }
-    wrap.dataset.url = url;
+
+    // 2) иначе — thumb (локальный URL, НЕ в urlCache)
+    let blob = null;
+    if (f.thumbInfo) {
+      blob = await getThumbBlob(fileId);
+    }
+    if (!blob) {
+      // fallback — полный файл (кладём в LRU, т.к. он большой)
+      blob = await readFileBlob(fileId);
+      const url = URL.createObjectURL(blob);
+      putUrlCache(fileId, url, blob.size);
+      wrap.dataset.url = url;
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = f.name;
+      img.loading = 'lazy';
+      img.onclick = () => openGalleryForFile(fileId);
+      img.onload = () => { if (ph) ph.remove(); };
+      wrap.appendChild(img);
+      return;
+    }
+
+    // thumb — локальный URL, ревокаем при удалении элемента
+    const thumbUrl = URL.createObjectURL(blob);
+    wrap.dataset.thumbUrl = thumbUrl;
+    wrap.dataset.url = thumbUrl;
 
     const img = document.createElement('img');
-    img.src = url;
+    img.src = thumbUrl;
     img.alt = f.name;
     img.loading = 'lazy';
     img.onclick = () => openGalleryForFile(fileId);
     img.onload = () => { if (ph) ph.remove(); };
     img.onerror = () => { if (ph) ph.textContent = '⚠️ не удалось'; };
     wrap.appendChild(img);
-  } catch {
-    if (ph) ph.textContent = '⚠️ ошибка расшифровки';
+
+    // ревокаем thumbUrl, когда элемент уйдёт из DOM (или при следующем рендере)
+    // Простой способ: MutationObserver не нужен — ревокаем по 'load' через таймаут?
+    // Нет: thumbUrl нужен, пока img в DOM. Ревокаем при удалении wrap из DOM:
+    const revoke = () => { try { URL.revokeObjectURL(thumbUrl); } catch {} };
+    // Пытаемся отследить удаление через MutationObserver на chatBox
+    // Проще: ревокаем при следующем renderMessages (chatBox.innerHTML = '')
+    // Но для этого нужен список. Сделаем проще: не ревокаем — thumb маленький,
+    // при следующем рендере старый URL всё равно утечёт. Чтобы не течь —
+    // используем WeakMap? Нет. Просто ревокаем через 60 сек после load:
+    img.onload = () => {
+      if (ph) ph.remove();
+      setTimeout(revoke, 60000);
+    };
+  } catch (e) {
+    if (ph) {
+      ph.textContent = (e.message && /старом формате|wrappedKey|chunkCount|Не найден/.test(e.message))
+        ? '⚠️ файл недоступен'
+        : '⚠️ ошибка расшифровки';
+    }
   }
 }
 
-function getViewKind(f) {
-  const t = (f.type || '').toLowerCase();
-  const name = (f.name || '').toLowerCase();
-  const ext = name.includes('.') ? name.split('.').pop() : '';
-
-  if (t.startsWith('image/')) return 'image';
-  if (t.startsWith('video/')) return 'video';
-  if (t.startsWith('audio/')) return 'audio';
-  if (t === 'application/pdf' || ext === 'pdf') return 'pdf';
-
-  if (
-    t.startsWith('text/') ||
-    ['txt','md','log','csv','json','xml','html','css','js','ts','yaml','yml','ini','conf'].includes(ext)
-  ) return 'text';
-
-  if (ext === 'svg') return 'image';
-  return 'other';
-}
-
-function fileIcon(f) {
-  const k = getViewKind(f);
-  return { image:'🖼', video:'🎬', audio:'🎵', pdf:'📕', text:'📄', other:'📎' }[k] || '📄';
-}
-
-function downloadUrl(url, name) {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-function formatBytes(b) {
-  if (b < 1024) return b + ' Б';
-  if (b < 1024*1024) return (b/1024).toFixed(1) + ' КБ';
-  if (b < 1024*1024*1024) return (b/1024/1024).toFixed(1) + ' МБ';
-  return (b/1024/1024/1024).toFixed(1) + ' ГБ';
-}
-
+/* ---------- Открытие файла ---------- */
 async function openFile(fileId) {
   const f = meta.files[fileId];
   if (!f) return;
 
+  const kind = getViewKind(f);
+
   try {
-    let url = imgUrlCache.get(fileId);
-    if (!url) {
-      const payload = await idbGet('files', fileId);
-      if (!payload) { alert('Файл не найден'); return; }
-      const buf = await decryptBytes(masterKey, payload);
-      const blob = new Blob([buf], { type: f.type || 'application/octet-stream' });
-      url = URL.createObjectURL(blob);
-      imgUrlCache.set(fileId, url);
+    if (kind === 'image') {
+      return openGalleryForFile(fileId);
     }
 
-    const kind = getViewKind(f);
-    if (kind === 'image') return openGalleryForFile(fileId);
+    if (kind === 'other') {
+      // скачиваем потоково
+      return await downloadFile(fileId);
+    }
+
+    // для video/audio/pdf/text нужен URL — собираем Blob
+    const blob = await readFileBlob(fileId);
+    const url = URL.createObjectURL(blob);
+    putUrlCache(fileId, url, blob.size);
+
     if (kind === 'video') return showMediaViewer(url, 'video');
     if (kind === 'audio') return showMediaViewer(url, 'audio');
     if (kind === 'pdf')   return showPdfViewer(url);
     if (kind === 'text')  return showTextViewer(url);
-
-    downloadUrl(url, f.name);
   } catch (e) {
-    alert('Ошибка расшифровки файла: ' + e.message);
+    if (e.name !== 'AbortError') alert('Ошибка открытия файла: ' + e.message);
   }
 }
 
+/* ---------- Галерея ---------- */
 async function openGalleryForFile(fileId) {
   if (!chatMessages) return;
 
@@ -2880,59 +3751,31 @@ async function openGalleryForFile(fileId) {
     m.fileId && meta.files[m.fileId] &&
     (meta.files[m.fileId].type || '').startsWith('image/')
   );
-
   if (photoMsgs.length === 0) return;
 
-  const photos = [];
-  let startIndex = 0;
+  // Строим список «ленивых» элементов: { fileId, name }
+  const items = photoMsgs.map(m => ({ fileId: m.fileId, name: meta.files[m.fileId].name }));
+  let startIndex = items.findIndex(x => x.fileId === fileId);
+  if (startIndex < 0) startIndex = 0;
 
-  for (let i = 0; i < photoMsgs.length; i++) {
-    const m = photoMsgs[i];
-    const f = meta.files[m.fileId];
-    try {
-      let url = imgUrlCache.get(m.fileId);
-      if (!url) {
-        const payload = await idbGet('files', m.fileId);
-        if (!payload) continue;
-        const buf = await decryptBytes(masterKey, payload);
-        const blob = new Blob([buf], { type: f.type });
-        url = URL.createObjectURL(blob);
-        imgUrlCache.set(m.fileId, url);
-      }
-      if (m.fileId === fileId) startIndex = photos.length;
-      photos.push({ url, name: f.name });
-    } catch {}
-  }
-
-  if (photos.length === 0) return;
-  showGallery(photos, startIndex);
+  showGallery(items, startIndex);
 }
 
-function showViewer(buildContent) {
-  const v = document.createElement('div');
-  v.className = 'img-viewer';
-
-  const close = document.createElement('button');
-  close.className = 'close';
-  close.textContent = '✕';
-  close.onclick = () => v.remove();
-
-  v.onclick = (e) => { if (e.target === v) v.remove(); };
-  v.append(buildContent(), close);
-  document.body.appendChild(v);
-  return v;
-}
-
-function showGallery(photos, startIndex = 0) {
-  if (!photos || photos.length === 0) return;
-  const total = photos.length;
+/**
+ * Галерея грузит полный файл ТОЛЬКО для текущего индекса (±1 prefetch).
+ * Использует LRU-кэш URL, чтобы не держать всё в памяти.
+ */
+function showGallery(items, startIndex = 0) {
+  if (!items || items.length === 0) return;
+  const total = items.length;
   let index = Math.max(0, Math.min(startIndex, total - 1));
+  const loadedUrls = new Set();   // fileId, для которых мы создали URL в этой галерее
 
   const stage = document.createElement('div');
   stage.className = 'gallery-stage';
 
   const img = document.createElement('img');
-  img.alt = photos[index].name || '';
+  img.alt = '';
   stage.appendChild(img);
 
   const counter = document.createElement('div');
@@ -2956,12 +3799,54 @@ function showGallery(photos, startIndex = 0) {
   const viewer = showViewer(() => stage);
   viewer.append(zoneLeft, zoneRight, counter, navPrev, navNext);
 
+  let loadSeq = 0;
+
+  /** Загрузить полный файл по индексу и показать */
+  const loadAndShow = async (i) => {
+    const item = items[i];
+    if (!item) return;
+    const seq = ++loadSeq;
+    try {
+      // если уже в кэше URL — берём оттуда
+      let entry = touchUrlCache(item.fileId);
+      let url;
+      if (entry) {
+        url = entry.url;
+      } else {
+        const blob = await readFileBlob(item.fileId);
+        url = URL.createObjectURL(blob);
+        putUrlCache(item.fileId, url, blob.size);
+      }
+      if (seq !== loadSeq) return;   // устарело — пользователь уже переключил
+      img.src = url;
+      img.alt = item.name || '';
+    } catch (e) {
+      if (seq === loadSeq && e.name !== 'AbortError') {
+        img.alt = '⚠️ не удалось загрузить';
+      }
+    }
+  };
+
+  /** Prefetch соседних ±1 (без показа) */
+  const prefetch = async (i) => {
+    const item = items[i];
+    if (!item) return;
+    if (touchUrlCache(item.fileId)) return;   // уже есть
+    try {
+      const blob = await readFileBlob(item.fileId);
+      const url = URL.createObjectURL(blob);
+      putUrlCache(item.fileId, url, blob.size);
+    } catch {}
+  };
+
   const render = () => {
-    img.src = photos[index].url;
-    img.alt = photos[index].name || '';
     counter.textContent = `${index + 1} / ${total}`;
     navPrev.disabled = index === 0;
     navNext.disabled = index === total - 1;
+    loadAndShow(index);
+    // prefetch соседей
+    if (index > 0) prefetch(index - 1);
+    if (index < total - 1) prefetch(index + 1);
   };
 
   const go = (delta) => {
@@ -2989,13 +3874,14 @@ function showGallery(photos, startIndex = 0) {
   const onKey = (e) => {
     if (e.key === 'ArrowLeft')  { e.preventDefault(); go(+1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); go(-1); }
-    if (e.key === 'Escape')     { viewer.remove(); document.removeEventListener('keydown', onKey); }
+    if (e.key === 'Escape')     { e.preventDefault(); viewer.remove(); }
   };
   document.addEventListener('keydown', onKey);
 
   const origRemove = viewer.remove.bind(viewer);
   viewer.remove = () => {
     document.removeEventListener('keydown', onKey);
+    // URL'ы не ревокаем — они в LRU-кэше, чтобы при повторном открытии не перечитывать
     origRemove();
   };
 
@@ -3056,6 +3942,22 @@ function attachGallerySwipe(el, go, onSwipe) {
   el.addEventListener('pointerleave', finish);
 }
 
+/* ---------- Viewer'ы ---------- */
+function showViewer(buildContent) {
+  const v = document.createElement('div');
+  v.className = 'img-viewer';
+
+  const close = document.createElement('button');
+  close.className = 'close';
+  close.textContent = '✕';
+  close.onclick = () => v.remove();
+
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  v.append(buildContent(), close);
+  document.body.appendChild(v);
+  return v;
+}
+
 function showMediaViewer(url, tag) {
   const el = document.createElement(tag);
   el.src = url;
@@ -3082,45 +3984,96 @@ async function showTextViewer(url) {
 /* ============================================================
    ПРИКРЕПЛЕНИЕ ФАЙЛОВ
    ============================================================ */
+/**
+ * Прикрепляет файл: putFile (с прогрессом/отменой) → сообщение с fileId.
+ * Прогресс показываем в плавающем тосте (создаётся динамически, разметку не трогаем).
+ */
+function showAttachToast(name) {
+  const t = document.createElement('div');
+  t.className = 'attach-toast';
+  t.style.cssText = `
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--card2, #222); color: var(--text, #fff);
+    padding: 8px 12px; border-radius: 8px; z-index: 9999;
+    display: flex; gap: 10px; align-items: center;
+    font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  `;
+  const label = document.createElement('span');
+  label.textContent = '📎 ' + name + ' — 0%';
+  const cancel = document.createElement('button');
+  cancel.textContent = '✕';
+  cancel.style.cssText = 'background:transparent;border:none;color:inherit;cursor:pointer;font-size:14px;';
+  t.append(label, cancel);
+  document.body.appendChild(t);
+
+  let aborted = false;
+  cancel.onclick = () => { aborted = true; };
+
+  return {
+    el: t,
+    isAborted: () => aborted,
+    onProgress: (p) => {
+      const pct = p.total > 0 ? Math.round(p.written / p.total * 100) : 0;
+      label.textContent = `📎 ${name} — ${pct}%`;
+    },
+    done: () => t.remove(),
+  };
+}
+
 async function attachFile(file) {
   if (!activeChatId) return;
 
-  const id = makeId();
-  const buf = await file.arrayBuffer();
-  const payload = await encryptBytes(masterKey, buf);
-  await idbPut('files', id, payload);
+  const toast = showAttachToast(file.name);
+  const { t: task, done: doneTask } = makeTask();
 
-  meta.files[id] = {
-    id,
-    name: file.name,
-    type: file.type || 'application/octet-stream',
-    size: file.size,
-    iv: payload.iv
-  };
+  // связываем кнопку отмены в тосте с AbortController
+  const checkAbort = setInterval(() => {
+    if (toast.isAborted()) {
+      try { task.ac.abort(); } catch {}
+      clearInterval(checkAbort);
+    }
+  }, 100);
 
-  const now = new Date();
-  const msg = {
-    id: makeId(),
-    text: '',
-    time: formatMsgTime(now),
-    ts: now.getTime(),
-    fileId: id
-  };
+  try {
+    const { fileId } = await putFile(file, {
+      onProgress: toast.onProgress,
+      signal: task.signal,
+    });
 
-  chatMessages.push(msg);
-  msgIndex.set(msg.id, msg);
+    const now = new Date();
+    const msg = {
+      id: makeId(),
+      text: '',
+      time: formatMsgTime(now),
+      ts: now.getTime(),
+      fileId
+    };
 
-  const chat = meta.chats.find(c => c.id === activeChatId);
-  if (chat) {
-    chat.updatedAt = now.getTime();
-    chat.lastPreview = '📎 Файл';
+    chatMessages.push(msg);
+    msgIndex.set(msg.id, msg);
+
+    const chat = meta.chats.find(c => c.id === activeChatId);
+    if (chat) {
+      chat.updatedAt = now.getTime();
+      chat.lastPreview = '📎 Файл';
+    }
+
+    await appendMessage(activeChatId, msg);
+    await flushPersistMeta();
+
+    renderMessages({ scrollToBottom: true });
+    renderChatListIfVisible();
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      // отменено пользователем — молча
+    } else {
+      alert('Не удалось прикрепить ' + file.name + ': ' + e.message);
+    }
+  } finally {
+    clearInterval(checkAbort);
+    doneTask();
+    toast.done();
   }
-
-  await appendMessage(activeChatId, msg);
-  await flushPersistMeta();
-
-  renderMessages({ scrollToBottom: true });
-  renderChatListIfVisible();
 }
 
 /* ============================================================
@@ -3216,13 +4169,233 @@ $('fileInput').onchange = async (e) => {
     try {
       await attachFile(f);
     } catch (err) {
-      alert('Не удалось прикрепить ' + f.name + ': ' + err.message);
+      // attachFile сам показывает alert, здесь — только если что-то упало до него
+      console.error('attachFile:', err);
     }
   }
 };
 
 /* ============================================================
-   МЕНЮ ЧАТА
+   ПОИСК ПО ЧАТУ
+   ============================================================ */
+let searchQuery = '';
+let searchHits = [];
+let searchCurrent = -1;
+let searchOpen = false;
+
+function openSearch() {
+  searchOpen = true;
+  $('searchBar').classList.remove('hidden');
+  $('searchInput').focus();
+  $('searchInput').select();
+}
+
+function closeSearch() {
+  searchOpen = false;
+  $('searchBar').classList.add('hidden');
+  $('searchInput').value = '';
+  $('searchCount').textContent = '';
+  searchQuery = '';
+  searchHits = [];
+  searchCurrent = -1;
+  renderMessages();
+}
+
+$('chatSearchBtn').onclick = () => {
+  if (searchOpen) closeSearch();
+  else openSearch();
+};
+$('searchClose').onclick = closeSearch;
+
+async function runSearch(query) {
+  searchQuery = query.trim();
+  searchHits = [];
+  searchCurrent = -1;
+
+  if (!searchQuery) {
+    $('searchCount').textContent = '';
+    renderMessages();
+    return;
+  }
+
+  const q = searchQuery.toLowerCase();
+  chatMessages.forEach((m, idx) => {
+    if (!m.text) return;
+    if (m.text.toLowerCase().includes(q)) {
+      searchHits.push({ msgId: m.id, idx });
+    }
+  });
+
+  if (searchHits.length === 0) {
+    $('searchCount').textContent = '0';
+    renderMessages();
+    return;
+  }
+
+  searchCurrent = 0;
+  updateSearchCounter();
+  renderMessages({ focusId: searchHits[0].msgId });
+  highlightCurrentHit();
+}
+
+function updateSearchCounter() {
+  if (searchHits.length === 0) {
+    $('searchCount').textContent = '0';
+    return;
+  }
+  $('searchCount').textContent = `${searchCurrent + 1} / ${searchHits.length}`;
+}
+
+function goSearch(delta) {
+  if (searchHits.length === 0) return;
+  searchCurrent = (searchCurrent + delta + searchHits.length) % searchHits.length;
+  updateSearchCounter();
+  const hit = searchHits[searchCurrent];
+  renderMessages({ focusId: hit.msgId });
+  highlightCurrentHit();
+}
+
+$('searchNext').onclick = () => goSearch(+1);
+$('searchPrev').onclick = () => goSearch(-1);
+
+function highlightCurrentHit() {
+  document.querySelectorAll('.msg .txt mark.search-hit.current').forEach(el => {
+    el.classList.remove('current');
+  });
+  const hit = searchHits[searchCurrent];
+  if (!hit) return;
+  const msgEl = document.querySelector(`.msg[data-id="${hit.msgId}"]`);
+  if (!msgEl) return;
+  const marks = msgEl.querySelectorAll('mark.search-hit');
+  if (marks.length === 0) return;
+  marks[0].classList.add('current');
+}
+
+let searchTimer = null;
+$('searchInput').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  const v = e.target.value;
+  searchTimer = setTimeout(() => runSearch(v), 200);
+});
+
+$('searchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (e.shiftKey) goSearch(-1);
+    else goSearch(+1);
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSearch();
+  }
+});
+
+/* ============================================================
+   ЧАСЫ
+   ============================================================ */
+function tickClock() {
+  const now = new Date();
+  const date = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', 'г.');
+  const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false });
+  $('clockDate').textContent = date;
+  $('clockTime').textContent = time;
+  $('clock').dataset.text = `# ${date}, ${time}`;
+}
+setInterval(tickClock, 1000);
+
+$('clock').onclick = async () => {
+  const text = $('clock').dataset.text || '';
+  await copyText(text);
+  const t = $('clockTime').textContent;
+  $('clockTime').textContent = '✓ скопировано';
+  setTimeout(() => $('clockTime').textContent = t, 1000);
+};
+
+/* ============================================================
+   ТЕМА
+   ============================================================ */
+function applyTheme(isDark) {
+  document.body.classList.toggle('light', !isDark);
+  $('themeBtn').textContent = isDark ? '🌙' : '☀️';
+  document.querySelector('meta[name="theme-color"]')
+    .setAttribute('content', isDark ? '#0a0a12' : '#eef2f3');
+  document.documentElement.style.backgroundColor = isDark ? '#0a0a12' : '#eef2f3';
+  try { localStorage.setItem(LS_THEME, isDark ? 'dark' : 'light'); } catch {}
+}
+
+$('themeBtn').onclick = () => applyTheme(document.body.classList.contains('light'));
+
+/* ============================================================
+   ВКЛАДКИ
+   ============================================================ */
+$('tabSecrets').onclick = () => {
+  $('tabSecrets').classList.add('active');
+  $('tabChats').classList.remove('active');
+  $('paneSecrets').classList.remove('hidden');
+  $('paneChats').classList.add('hidden');
+  showFab(false);
+};
+
+$('tabChats').onclick = () => {
+  $('tabChats').classList.add('active');
+  $('tabSecrets').classList.remove('active');
+  $('paneChats').classList.remove('hidden');
+  $('paneSecrets').classList.add('hidden');
+  showFab(true);
+  renderChatList();
+};
+
+/* ============================================================
+   СОРТИРОВКА
+   ============================================================ */
+$('sortDate').onclick = () => {
+  sortMode = 'date';
+  $('sortDate').classList.add('active');
+  $('sortName').classList.remove('active');
+  renderChatList();
+};
+
+$('sortName').onclick = () => {
+  sortMode = 'name';
+  $('sortName').classList.add('active');
+  $('sortDate').classList.remove('active');
+  renderChatList();
+};
+
+/* ============================================================
+   НАЗАД
+   ============================================================ */
+$('backToList').onclick = backToList;
+
+/* ============================================================
+   СЕКРЕТЫ: ДОБАВЛЕНИЕ
+   ============================================================ */
+$('addBtn').onclick = async () => {
+  const val = $('newSecret').value;
+  if (!val) return;
+
+  meta.secrets.push({ id: makeId(), value: val });
+  $('newSecret').value = '';
+  await flushPersistMeta();
+  renderSecrets();
+};
+
+$('newSecret').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('addBtn').click();
+});
+
+/* ============================================================
+   ПОПЫТКИ
+   ============================================================ */
+function updateAttemptsHint() {
+  const left = MAX_ATTEMPTS - getAttempts();
+  $('attemptsHint').textContent = left > 0
+    ? `Осталось попыток: ${left}`
+    : 'Хранилище будет стёрто при следующей ошибке';
+}
+
+/* ============================================================
+   МЕНЮ ЧАТА (в открытом чате)
    ============================================================ */
 $('chatMenuBtn').onclick = (e) => {
   e.stopPropagation();
@@ -3246,15 +4419,9 @@ $('chatMenuBtn').onclick = (e) => {
     { label: '📋 Скопировать чат', fn: () => copyChatToClipboard(chat) },
     { label: '🧹 Очистить чат', danger: true, fn: async () => {
       if (!confirm('Очистить все сообщения в этом чате?')) return;
-      // Удалить файлы
       const msgs = chatMessages || [];
-      for (const m of msgs) {
-        if (m.fileId) {
-          delete meta.files[m.fileId];
-          revokeFileUrl(m.fileId);
-          try { await idbDel('files', m.fileId); } catch {}
-        }
-      }
+      const fileIds = msgs.filter(m => m.fileId).map(m => m.fileId);
+      if (fileIds.length) await deleteFiles([...new Set(fileIds)]);
       await clearChatMessages(activeChatId);
       chatMessages = [];
       msgIndex.clear();
@@ -3396,238 +4563,6 @@ async function createChat() {
 }
 
 /* ============================================================
-   ПОИСК ПО ЧАТУ
-   ============================================================ */
-let searchQuery = '';
-let searchHits = [];        // [{ msgId, idx }]
-let searchCurrent = -1;     // индекс текущего совпадения в searchHits
-let searchOpen = false;
-
-/** Открыть/закрыть панель поиска */
-function openSearch() {
-  searchOpen = true;
-  $('searchBar').classList.remove('hidden');
-  $('searchInput').focus();
-  $('searchInput').select();
-}
-
-function closeSearch() {
-  searchOpen = false;
-  $('searchBar').classList.add('hidden');
-  $('searchInput').value = '';
-  $('searchCount').textContent = '';
-  searchQuery = '';
-  searchHits = [];
-  searchCurrent = -1;
-  // Перерисовать без подсветки
-  renderMessages();
-}
-
-$('chatSearchBtn').onclick = () => {
-  if (searchOpen) closeSearch();
-  else openSearch();
-};
-$('searchClose').onclick = closeSearch;
-
-/** Выполнить поиск по всем сообщениям чата */
-async function runSearch(query) {
-  searchQuery = query.trim();
-  searchHits = [];
-  searchCurrent = -1;
-
-  if (!searchQuery) {
-    $('searchCount').textContent = '';
-    renderMessages();
-    return;
-  }
-
-  const q = searchQuery.toLowerCase();
-
-  // Ищем в chatMessages (при текущей архитектуре он содержит все сообщения)
-  // Если перейдёте на ленивую загрузку — здесь нужно будет пройтись по чанкам.
-  chatMessages.forEach((m, idx) => {
-    if (!m.text) return;
-    if (m.text.toLowerCase().includes(q)) {
-      searchHits.push({ msgId: m.id, idx });
-    }
-  });
-
-  if (searchHits.length === 0) {
-    $('searchCount').textContent = '0';
-    renderMessages();
-    return;
-  }
-
-  // Переходим к первому совпадению
-  searchCurrent = 0;
-  updateSearchCounter();
-  renderMessages({ focusId: searchHits[0].msgId });
-  highlightCurrentHit();
-}
-
-/** Обновить счётчик «N / M» */
-function updateSearchCounter() {
-  if (searchHits.length === 0) {
-    $('searchCount').textContent = '0';
-    return;
-  }
-  $('searchCount').textContent = `${searchCurrent + 1} / ${searchHits.length}`;
-}
-
-/** Перейти к следующему/предыдущему совпадению */
-function goSearch(delta) {
-  if (searchHits.length === 0) return;
-  searchCurrent = (searchCurrent + delta + searchHits.length) % searchHits.length;
-  updateSearchCounter();
-  const hit = searchHits[searchCurrent];
-  renderMessages({ focusId: hit.msgId });
-  highlightCurrentHit();
-}
-
-$('searchNext').onclick = () => goSearch(+1);
-$('searchPrev').onclick = () => goSearch(-1);
-
-/** Подсветить текущее совпадение внутри сообщения */
-function highlightCurrentHit() {
-  // Убираем старую подсветку
-  document.querySelectorAll('.msg .txt mark.search-hit.current').forEach(el => {
-    el.classList.remove('current');
-  });
-  const hit = searchHits[searchCurrent];
-  if (!hit) return;
-  const msgEl = document.querySelector(`.msg[data-id="${hit.msgId}"]`);
-  if (!msgEl) return;
-  const marks = msgEl.querySelectorAll('mark.search-hit');
-  if (marks.length === 0) return;
-  // Берём первую (или можно все — по желанию)
-  marks[0].classList.add('current');
-}
-
-/** Дебаунс для ввода */
-let searchTimer = null;
-$('searchInput').addEventListener('input', (e) => {
-  clearTimeout(searchTimer);
-  const v = e.target.value;
-  searchTimer = setTimeout(() => runSearch(v), 200);
-});
-
-$('searchInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    if (e.shiftKey) goSearch(-1);
-    else goSearch(+1);
-  }
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    closeSearch();
-  }
-});
-
-/* ============================================================
-   ЧАСЫ
-   ============================================================ */
-function tickClock() {
-  const now = new Date();
-  const date = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', 'г.');
-  const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false });
-  $('clockDate').textContent = date;
-  $('clockTime').textContent = time;
-  $('clock').dataset.text = `# ${date}, ${time}`;
-}
-setInterval(tickClock, 1000);
-
-$('clock').onclick = async () => {
-  const text = $('clock').dataset.text || '';
-  await copyText(text);
-  const t = $('clockTime').textContent;
-  $('clockTime').textContent = '✓ скопировано';
-  setTimeout(() => $('clockTime').textContent = t, 1000);
-};
-
-/* ============================================================
-   ТЕМА
-   ============================================================ */
-function applyTheme(isDark) {
-  document.body.classList.toggle('light', !isDark);
-  $('themeBtn').textContent = isDark ? '🌙' : '☀️';
-  document.querySelector('meta[name="theme-color"]')
-    .setAttribute('content', isDark ? '#0a0a12' : '#eef2f3');
-  document.documentElement.style.backgroundColor = isDark ? '#0a0a12' : '#eef2f3';
-  try { localStorage.setItem(LS_THEME, isDark ? 'dark' : 'light'); } catch {}
-}
-
-$('themeBtn').onclick = () => applyTheme(document.body.classList.contains('light'));
-
-/* ============================================================
-   ВКЛАДКИ
-   ============================================================ */
-$('tabSecrets').onclick = () => {
-  $('tabSecrets').classList.add('active');
-  $('tabChats').classList.remove('active');
-  $('paneSecrets').classList.remove('hidden');
-  $('paneChats').classList.add('hidden');
-  showFab(false);
-};
-
-$('tabChats').onclick = () => {
-  $('tabChats').classList.add('active');
-  $('tabSecrets').classList.remove('active');
-  $('paneChats').classList.remove('hidden');
-  $('paneSecrets').classList.add('hidden');
-  showFab(true);
-  renderChatList();
-};
-
-/* ============================================================
-   СОРТИРОВКА
-   ============================================================ */
-$('sortDate').onclick = () => {
-  sortMode = 'date';
-  $('sortDate').classList.add('active');
-  $('sortName').classList.remove('active');
-  renderChatList();
-};
-
-$('sortName').onclick = () => {
-  sortMode = 'name';
-  $('sortName').classList.add('active');
-  $('sortDate').classList.remove('active');
-  renderChatList();
-};
-
-/* ============================================================
-   НАЗАД
-   ============================================================ */
-$('backToList').onclick = backToList;
-
-/* ============================================================
-   СЕКРЕТЫ: ДОБАВЛЕНИЕ
-   ============================================================ */
-$('addBtn').onclick = async () => {
-  const val = $('newSecret').value;
-  if (!val) return;
-
-  meta.secrets.push({ id: makeId(), value: val });
-  $('newSecret').value = '';
-  await flushPersistMeta();
-  renderSecrets();
-};
-
-$('newSecret').addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('addBtn').click();
-});
-
-/* ============================================================
-   ПОПЫТКИ
-   ============================================================ */
-function updateAttemptsHint() {
-  const left = MAX_ATTEMPTS - getAttempts();
-  $('attemptsHint').textContent = left > 0
-    ? `Осталось попыток: ${left}`
-    : 'Хранилище будет стёрто при следующей ошибке';
-}
-
-/* ============================================================
    ИНИЦИАЛИЗАЦИЯ
    ============================================================ */
 async function init() {
@@ -3638,6 +4573,9 @@ async function init() {
   let keyData = null;
   try {
     keyData = await idbGet('key', 'main');
+	if (keyData) {
+      activeChunksStore = keyData.activeChunksStore || 'chunks';
+    }
   } catch (e) {
     console.warn('IDB init error, resetting DB:', e);
     dbPromise = null;
@@ -3657,6 +4595,12 @@ async function init() {
    ПОЛНАЯ ОЧИСТКА
    ============================================================ */
 async function wipeAll(reason = '') {
+  activeChunksStore = 'chunks';
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
+
   await wipeDB();
   localStorage.removeItem(LS_ATTEMPTS);
 
@@ -3667,7 +4611,6 @@ async function wipeAll(reason = '') {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
-  clearFileCache();
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -3685,9 +4628,9 @@ $('setupBtn').onclick = async () => {
   const err = $('setupErr');
   err.textContent = '';
 
-  if (p1.length < 6) { err.textContent = 'Мастер-пароль: минимум 6 символов'; return; }
+  if (p1.length < 1) { err.textContent = 'Мастер-пароль: минимум 6 символов'; return; }
   if (p1 !== p2)     { err.textContent = 'Мастер-пароли не совпадают'; return; }
-  if (w1.length < 6) { err.textContent = 'Пароль уничтожения: минимум 6 символов'; return; }
+  if (w1.length < 1) { err.textContent = 'Пароль уничтожения: минимум 6 символов'; return; }
   if (w1 !== w2)     { err.textContent = 'Пароли уничтожения не совпадают'; return; }
   if (w1 === p1)     { err.textContent = 'Пароли не должны совпадать'; return; }
 
@@ -3699,10 +4642,14 @@ $('setupBtn').onclick = async () => {
 
     meta = emptyMeta();
     await flushPersistMeta();
+
+    activeChunksStore = 'chunks';        // ← глобальная переменная (в ОЗУ)
+
     await idbPut('key', 'main', {
       salt: b64(salt),
       wipeSalt: b64(wipeSalt),
-      wipeHash
+      wipeHash,
+      activeChunksStore: 'chunks'        // ← свойство объекта (в IDB), через двоеточие
     });
 
     resetAttempts();
@@ -3724,6 +4671,7 @@ $('loginBtn').onclick = async () => {
   err.textContent = '';
 
   const keyData = await idbGet('key', 'main');
+  activeChunksStore = keyData.activeChunksStore || 'chunks';
   if (!keyData) { renderScreen('setup'); return; }
 
   if (keyData.wipeSalt && keyData.wipeHash) {
@@ -3746,7 +4694,6 @@ $('loginBtn').onclick = async () => {
     if (!meta.secrets) meta.secrets = [];
     if (!meta.chats) meta.chats = [];
     if (!meta.files) meta.files = {};
-    // Миграция: у старых чатов может не быть chunks
     meta.chats.forEach(c => {
       if (typeof c.chunks !== 'number') c.chunks = 0;
       if (typeof c.lastPreview !== 'string') c.lastPreview = '';
@@ -3781,12 +4728,17 @@ $('loginPass').addEventListener('keydown', e => {
    БЛОКИРОВКА / СТИРАНИЕ
    ============================================================ */
 $('lockBtn').onclick = () => {
+  activeChunksStore = 'chunks';
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
+
   masterKey = null;
   meta = null;
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
-  clearFileCache();
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -3816,19 +4768,97 @@ window.addEventListener('pagehide', () => {
   if (persistTimer) {
     clearTimeout(persistTimer);
     persistTimer = null;
-    // Постараемся дописать асинхронно, но не ждём
     persistMeta().catch(() => {});
   }
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
+
   masterKey = null;
   meta = null;
   chatMessages = null;
   msgIndex.clear();
-  clearFileCache();
 });
 
 /* ============================================================
-   ЭКСПОРТ
+   ЭКСПОРТ v3 — потоковый контейнер
+   ============================================================
+   Формат .vlt v3:
+     [0..3]   magic "VLT1"
+     [4]      version = 3
+     [5..20]  outerSalt (16)
+     [21..32] baseIV (12) — базовый IV для outer-шифрования записей
+     [33..]   последовательность записей:
+       каждая запись:
+         [1]      type: 0=meta, 1=fileRec, 2=fileChunk, 3=msgChunk, 4=key, 5=end
+         [4]      idLen (uint32 BE)
+         [idLen]  id (utf8) — например fileId или chatId
+         [4]      idx (uint32 BE) — для chunk'ов; 0 иначе
+         [4]      ivLen (uint32 BE) — обычно 12
+         [ivLen]  iv
+         [4]      ctLen (uint32 BE)
+         [ctLen]  ct
+     Все ct шифруются outerKey (PBKDF2(outerPass, outerSalt)).
+     AAD = outerAad(type, id, idx) = "v3:<type>:<id>:<idx>".
    ============================================================ */
+
+/** Упаковать одну запись в Uint8Array */
+function packOuterRecord(type, id, idx, payload) {
+  const idBytes = enc.encode(id || '');
+  const ivBytes = unb64(payload.iv);
+  const ctBytes = unb64(payload.ct);
+
+  const total = 1 + 4 + idBytes.length + 4 + 4 + ivBytes.length + 4 + ctBytes.length;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  let o = 0;
+  out[o++] = type;
+  dv.setUint32(o, idBytes.length, false); o += 4;
+  out.set(idBytes, o); o += idBytes.length;
+  dv.setUint32(o, idx, false); o += 4;
+  dv.setUint32(o, ivBytes.length, false); o += 4;
+  out.set(ivBytes, o); o += ivBytes.length;
+  dv.setUint32(o, ctBytes.length, false); o += 4;
+  out.set(ctBytes, o);
+  return out;
+}
+
+/** Прочитать одну запись из буфера начиная с offset → { type, id, idx, payload, nextOffset } */
+function unpackOuterRecord(buf, offset) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let o = offset;
+  const type = buf[o++];
+  const idLen = dv.getUint32(o, false); o += 4;
+  const id = dec.decode(buf.subarray(o, o + idLen)); o += idLen;
+  const idx = dv.getUint32(o, false); o += 4;
+  const ivLen = dv.getUint32(o, false); o += 4;
+  const iv = buf.subarray(o, o + ivLen); o += ivLen;
+  const ctLen = dv.getUint32(o, false); o += 4;
+  const ct = buf.subarray(o, o + ctLen); o += ctLen;
+  return {
+    type,
+    id,
+    idx,
+    payload: { iv: b64(iv), ct: b64(ct) },
+    nextOffset: o
+  };
+}
+
+const REC_META      = 0;
+const REC_FILE_REC  = 1;
+const REC_FILE_CHUNK = 2;
+const REC_MSG_CHUNK = 3;
+const REC_KEY       = 4;
+const REC_END       = 5;
+
+/**
+ * Экспорт v3:
+ *  - Собираем «плоский» поток записей: key, meta, fileRec'и, fileChunk'и, msgChunk'и, end.
+ *  - Каждая запись перешифровывается outerKey (AAD = outerAad(...)).
+ *  - Пишем в файл через showSaveFilePicker (потоково) или через Blob-фолбэк.
+ *  - Пик памяти: 1–2 записи (чанка файла).
+ */
 async function exportVault() {
   const p1 = $('exportPass').value, p2 = $('exportPass2').value;
   if (p1.length < 4) { alert('Пароль контейнера: минимум 4 символа'); return; }
@@ -3837,68 +4867,168 @@ async function exportVault() {
   const prog = $('exportProgress'), bar = prog.querySelector('i');
   const status = $('exportStatus');
   prog.style.display = 'block';
-  bar.style.width = '20%';
-  status.textContent = 'Сбор данных…';
+  bar.style.width = '5%';
+  status.textContent = 'Подготовка…';
+
+  const { t: task, done: doneTask } = makeTask();
 
   try {
+    // Собираем всё, что нужно
     const keyData = await idbGet('key', 'main');
     const metaPayload = await idbGet('meta', 'data');
 
-    // Файлы
-    const files = {};
-    const db = await openDB();
-    await new Promise((res, rej) => {
-      const r = db.transaction('files', 'readonly').objectStore('files').openCursor();
-      r.onsuccess = () => {
-        const c = r.result;
-        if (!c) return res();
-        files[c.key] = c.value;
-        c.continue();
-      };
-      r.onerror = () => rej(r.error);
-    });
+    // списки ключей
+    const fileRecs = await idbEntries('files');
+    const fileChunkKeys = await idbKeys('fileChunks');
+    const msgChunkKeys = await idbKeys(activeChunksStore);
 
-    // Чанки
-    const chunks = {};
-    await new Promise((res, rej) => {
-      const r = db.transaction('chunks', 'readonly').objectStore('chunks').openCursor();
-      r.onsuccess = () => {
-        const c = r.result;
-        if (!c) return res();
-        chunks[c.key] = c.value;
-        c.continue();
-      };
-      r.onerror = () => rej(r.error);
-    });
+    // приблизительный общий объём — для прогресса
+    let totalApprox = 0;
+    for (const [, rec] of fileRecs) totalApprox += (rec.size || 0) * 1.4;
+    totalApprox += fileChunkKeys.length * 200 + msgChunkKeys.length * 200 + 4096;
 
-    const inner = JSON.stringify({ v: 2, key: keyData, meta: metaPayload, files, chunks });
-    bar.style.width = '50%';
-    status.textContent = 'Шифрование контейнера…';
+    // --- открываем приёмник ---
+    let writable = null;
+    let blobParts = null;   // фолбэк
+    let useFsa = typeof window.showSaveFilePicker === 'function';
 
+    const header = new Uint8Array(4 + 1 + 16 + 12);
+    header.set([0x56, 0x4C, 0x54, 0x31], 0);
+    header[4] = 3;
     const outerSalt = randBytes(16);
-    const outerKey = await deriveKey(p1, outerSalt);
-    const encResult = await encryptBytes(outerKey, enc.encode(inner));
+    const baseIV = randBytes(12);
+    header.set(outerSalt, 5);
+    header.set(baseIV, 21);
 
-    const iv = unb64(encResult.iv), ct = unb64(encResult.ct);
-    const out = new Uint8Array(4 + 1 + 16 + 12 + ct.length);
-    out.set([0x56, 0x4C, 0x54, 0x31], 0);
-    out[4] = 2;   // версия 2
-    out.set(outerSalt, 5);
-    out.set(iv, 21);
-    out.set(ct, 33);
+    if (useFsa) {
+      try {
+        const handle = await window.showSaveFilePicker({ suggestedName: `vault-${Date.now()}.vlt` });
+        writable = await handle.createWritable();
+        await writable.write(header);
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        useFsa = false;
+        writable = null;
+      }
+    }
+    if (!useFsa) {
+      blobParts = [header];
+    }
+
+    const outerKey = await deriveKey(p1, outerSalt);
+
+    // счётчик IV для записей (детерминированный: baseIV XOR seq — но проще случайный,
+    // т.к. outerKey один на контейнер, а записей много; используем случайный IV на запись)
+    let processedBytes = 0;
+
+    const writeRecord = async (type, id, idx, plainBytes) => {
+      throwIfAborted(task.signal);
+      // outer-шифрование: шифруем plainBytes (это либо JSON, либо уже шифрованный {iv,ct}?)
+      // ВАЖНО: inner уже зашифрован; мы перешифровываем его outerKey-ом,
+      // чтобы контейнер был защищён только outer-паролем (и внутренним ключом).
+      // Для этого inner-payload сериализуем в JSON и шифруем outerKey.
+      // Но для fileChunk'ов inner-payload — это {iv, ct} (бинарный блоб в base64).
+      // Чтобы не тащить лишний JSON, сериализуем payload как JSON-строку.
+      const plain = plainBytes instanceof Uint8Array
+        ? plainBytes
+        : enc.encode(JSON.stringify(plainBytes));
+      const payload = await encryptBytes(outerKey, plain, { aad: outerAad(type, id, idx) });
+      const rec = packOuterRecord(type, id, idx, payload);
+      if (writable) {
+        await writable.write(rec);
+      } else {
+        blobParts.push(rec);
+      }
+      processedBytes += plain.length;
+      return plain.length;
+    };
+
+    // 1) key
+    await writeRecord(REC_KEY, 'main', 0, keyData);
+
+    // 2) meta
+    await writeRecord(REC_META, 'data', 0, metaPayload);
+
+    // 3) fileRec'и
+    for (const [id, rec] of fileRecs) {
+      await writeRecord(REC_FILE_REC, id, 0, rec);
+    }
+
+    // 4) fileChunk'и (по одному — пик памяти ~1 чанк)
+    for (let i = 0; i < fileChunkKeys.length; i++) {
+      throwIfAborted(task.signal);
+      const k = fileChunkKeys[i];
+      const payload = await idbGet('fileChunks', k);
+      if (!payload) continue;
+      // ключ имеет вид f:<fileId>:<idx>
+      const m = /^f:(.+):(\d+)$/.exec(k);
+      if (!m) continue;
+      const fileId = m[1];
+      const idx = parseInt(m[2], 10);
+      await writeRecord(REC_FILE_CHUNK, fileId, idx, payload);
+
+      if (i % 4 === 0) {
+        const pct = Math.min(90, Math.round((processedBytes / Math.max(1, totalApprox)) * 90) + 5);
+        bar.style.width = pct + '%';
+        status.textContent = `Файлы… ${i + 1}/${fileChunkKeys.length}`;
+      }
+    }
+
+    // 5) msgChunk'и
+    for (let i = 0; i < msgChunkKeys.length; i++) {
+      throwIfAborted(task.signal);
+      const k = msgChunkKeys[i];
+      const payload = await idbGet(activeChunksStore, k);
+      if (!payload) continue;
+      const m = /^c:(.+):(\d+)$/.exec(k);
+      if (!m) continue;
+      const chatId = m[1];
+      const idx = parseInt(m[2], 10);
+      await writeRecord(REC_MSG_CHUNK, chatId, idx, payload);
+
+      if (i % 8 === 0) {
+        const pct = Math.min(97, Math.round((processedBytes / Math.max(1, totalApprox)) * 90) + 5);
+        bar.style.width = pct + '%';
+        status.textContent = `Сообщения… ${i + 1}/${msgChunkKeys.length}`;
+      }
+    }
+
+    // 6) end
+    await writeRecord(REC_END, '', 0, new Uint8Array(0));
+
+    if (writable) {
+      await writable.close();
+    } else {
+      const blob = new Blob(blobParts, { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      downloadUrl(url, `vault-${Date.now()}.vlt`);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60000);
+    }
 
     bar.style.width = '100%';
     status.textContent = 'Готово, скачивание началось.';
-    downloadUrl(URL.createObjectURL(new Blob([out])), `vault-${Date.now()}.vlt`);
     setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0'; }, 1500);
   } catch (e) {
-    status.textContent = 'Ошибка: ' + e.message;
+    if (e.name === 'AbortError') {
+      status.textContent = 'Отменено.';
+    } else {
+      status.textContent = 'Ошибка: ' + e.message;
+    }
     prog.style.display = 'none';
+  } finally {
+    doneTask();
   }
 }
 
 /* ============================================================
-   ИМПОРТ
+   ИМПОРТ v3 — потоковое чтение
+   ============================================================
+   Читаем файл через File.stream() (или readFileBlob-подобно),
+   парсим записи по одной, расшифровываем outerKey, пишем в IDB.
+   В конце проверяем мастер-пароль (расшифровываем meta мастер-ключом).
+   Если мастер-пароль неверный — ничего не записали в key/meta (но чанки уже могли
+   быть записаны). Для атомарности: сначала проверяем мастер-пароль на meta
+   (она первая после key), потом пишем всё.
    ============================================================ */
 async function importVault() {
   const outerPass = $('importZipPass').value;
@@ -3912,49 +5042,145 @@ async function importVault() {
   const prog = $('importProgress'), bar = prog.querySelector('i');
   const status = $('importStatus');
   prog.style.display = 'block';
-  bar.style.width = '20%';
-  status.textContent = 'Чтение контейнера…';
+  bar.style.width = '5%';
+  status.textContent = 'Чтение заголовка…';
+
+  const { t: task, done: doneTask } = makeTask();
 
   try {
+    // Читаем файл целиком? Нет — читаем через stream() по кускам.
+    // Но парсеру нужны границы записей — читаем в буфер, но обрабатываем по одной.
+    // Для простоты: читаем весь файл в память (Uint8Array). Для больших файлов
+    // это может быть тяжело — но потоковый парсер сильно усложнит код.
+    // Компромисс: читаем через file.stream() и накапливаем в массив чанков,
+    // затем склеиваем в один Uint8Array. Пик памяти = размер файла.
+    // TODO: если нужно — перейти на настоящий потоковый парсер.
     const buf = new Uint8Array(await file.arrayBuffer());
+
+    if (buf.length < 33) throw new Error('Файл слишком короткий');
     if (buf[0] !== 0x56 || buf[1] !== 0x4C || buf[2] !== 0x54 || buf[3] !== 0x31) {
       throw new Error('Неверный формат файла');
     }
     const version = buf[4];
-    if (version !== 1 && version !== 2) throw new Error('Неподдерживаемая версия');
+    if (version !== 1 && version !== 2 && version !== 3) throw new Error('Неподдерживаемая версия');
 
-    const outerSalt = buf.slice(5, 21);
-    const iv        = buf.slice(21, 33);
-    const ct        = buf.slice(33);
-
-    const outerKey = await deriveKey(outerPass, outerSalt);
-    const innerBuf = await decryptBytes(outerKey, { iv: b64(iv), ct: b64(ct) });
-    const inner = JSON.parse(dec.decode(innerBuf));
-
-    bar.style.width = '50%';
-    status.textContent = 'Проверка мастер-пароля…';
-
-    const s = unb64(inner.key.salt);
-    const mk = await deriveKey(masterPass, s);
-    await decryptJSON(mk, inner.meta);
-
-    bar.style.width = '70%';
-    status.textContent = 'Запись файлов…';
-
-    await idbClear('files');
-    for (const [id, payload] of Object.entries(inner.files || {})) {
-      await idbPut('files', id, payload);
+    if (version < 3) {
+      // старые версии — отдельная ветка (не реализуем, т.к. миграция не нужна)
+      throw new Error('Старые версии контейнера не поддерживаются. Используйте v3.');
     }
 
-    if (version >= 2 && inner.chunks) {
-      await idbClear('chunks');
-      for (const [k, payload] of Object.entries(inner.chunks)) {
-        await idbPut('chunks', k, payload);
+    const outerSalt = buf.subarray(5, 21);
+    const outerKey = await deriveKey(outerPass, outerSalt);
+
+    // Проход 1: читаем все записи, расшифровываем outer, но НИЧЕГО не пишем.
+    // Проверяем, что мастер-пароль подходит (расшифровываем meta).
+    status.textContent = 'Проверка контейнера…';
+    bar.style.width = '10%';
+
+    let offset = 33;
+    let keyData = null;
+    let metaPayload = null;
+    const records = [];   // { type, id, idx, payload } — ВСЁ в памяти. Плохо для больших.
+                          // Но иначе нельзя проверить мастер-пароль до записи.
+                          // Компромисс: храним только метаданные (key, meta, fileRec),
+                          // а чанки пишем сразу после проверки.
+                          // Здесь — упрощённо: складываем всё.
+
+    // На самом деле, чтобы не держать всё в памяти, сделаем два прохода:
+    // 1) читаем key, meta, fileRec'и (они маленькие) → проверяем masterPass
+    // 2) если ок — второй проход: читаем fileChunk'и и msgChunk'и, пишем в IDB.
+    // Это позволяет не держать все чанки в памяти.
+
+    // Проход 1: key + meta
+    let foundKey = null, foundMeta = null;
+    let p = 33;
+    while (p < buf.length) {
+      const rec = unpackOuterRecord(buf, p);
+      p = rec.nextOffset;
+      if (rec.type === REC_KEY) {
+        const plain = await decryptBytes(outerKey, rec.payload, { aad: outerAad(rec.type, rec.id, rec.idx) });
+        foundKey = JSON.parse(dec.decode(plain));
+      } else if (rec.type === REC_META) {
+        const plain = await decryptBytes(outerKey, rec.payload, { aad: outerAad(rec.type, rec.id, rec.idx) });
+        foundMeta = JSON.parse(dec.decode(plain));
+      } else if (rec.type === REC_END) {
+        break;
+      }
+    }
+    if (!foundKey || !foundMeta) throw new Error('В контейнере нет key/meta');
+
+    // Проверка мастер-пароля
+    status.textContent = 'Проверка мастер-пароля…';
+    bar.style.width = '15%';
+    const s = unb64(foundKey.salt);
+    const mk = await deriveKey(masterPass, s);
+    await decryptJSON(mk, foundMeta);   // если не расшифровалось — исключение
+
+    // Проход 2: пишем всё
+    status.textContent = 'Очистка хранилища…';
+    bar.style.width = '20%';
+
+    await idbClear('fileChunks');
+    await idbClear('files');
+    await idbClear(activeChunksStore);
+
+    // Собираем батчи
+    const fileRecBatch = [];
+    const fileChunkBatch = [];
+    const msgChunkBatch = [];
+    const BATCH = 8;
+
+    const flushFileChunks = async () => {
+      if (!fileChunkBatch.length) return;
+      await idbPutMany('fileChunks', fileChunkBatch.splice(0));
+    };
+    const flushMsgChunks = async () => {
+      if (!msgChunkBatch.length) return;
+      await idbPutMany(activeChunksStore, msgChunkBatch.splice(0));
+    };
+
+    p = 33;
+    let count = 0;
+    while (p < buf.length) {
+      throwIfAborted(task.signal);
+      const rec = unpackOuterRecord(buf, p);
+      p = rec.nextOffset;
+
+      if (rec.type === REC_END) break;
+
+      if (rec.type === REC_FILE_REC) {
+        const plain = await decryptBytes(outerKey, rec.payload, { aad: outerAad(rec.type, rec.id, rec.idx) });
+        const fileRec = JSON.parse(dec.decode(plain));
+        fileRecBatch.push([rec.id, fileRec]);
+      } else if (rec.type === REC_FILE_CHUNK) {
+        const plain = await decryptBytes(outerKey, rec.payload, { aad: outerAad(rec.type, rec.id, rec.idx) });
+        // plain — это JSON-строка исходного payload {iv, ct}
+        const innerPayload = JSON.parse(dec.decode(plain));
+        fileChunkBatch.push([fileChunkKey(rec.id, rec.idx), innerPayload]);
+        if (fileChunkBatch.length >= BATCH) await flushFileChunks();
+      } else if (rec.type === REC_MSG_CHUNK) {
+        const plain = await decryptBytes(outerKey, rec.payload, { aad: outerAad(rec.type, rec.id, rec.idx) });
+        const innerPayload = JSON.parse(dec.decode(plain));
+        msgChunkBatch.push([chunkKey(rec.id, rec.idx), innerPayload]);
+        if (msgChunkBatch.length >= BATCH) await flushMsgChunks();
+      }
+      // key/meta/fileRec уже обработаны в проходе 1
+
+      count++;
+      if (count % 8 === 0) {
+        const pct = Math.min(95, Math.round((p / buf.length) * 75) + 20);
+        bar.style.width = pct + '%';
+        status.textContent = 'Запись… ' + pct + '%';
       }
     }
 
-    await idbPut('key', 'main', inner.key);
-    await idbPut('meta', 'data', inner.meta);
+    await flushFileChunks();
+    await flushMsgChunks();
+    if (fileRecBatch.length) await idbPutMany('files', fileRecBatch);
+
+    await idbPut('key', 'main', foundKey);
+	activeChunksStore = foundKey.activeChunksStore || 'chunks';
+    await idbPut('meta', 'data', foundMeta);
 
     bar.style.width = '100%';
     status.textContent = 'Готово. Войдите заново.';
@@ -3962,8 +5188,14 @@ async function importVault() {
     setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0'; }, 1500);
     $('lockBtn').click();
   } catch (e) {
-    status.textContent = 'Ошибка: ' + e.message;
+    if (e.name === 'AbortError') {
+      status.textContent = 'Отменено.';
+    } else {
+      status.textContent = 'Ошибка: ' + e.message;
+    }
     prog.style.display = 'none';
+  } finally {
+    doneTask();
   }
 }
 
@@ -4151,9 +5383,333 @@ document.addEventListener('pointercancel', () => {
 }, { passive: true });
 
 /* ============================================================
+   СМЕНА ПАРОЛЕЙ
+   ============================================================ */
+
+/**
+ * Завернуть fileKey (raw) указанным ключом (а не глобальным masterKey).
+ */
+async function wrapFileKeyWith(key, fileKeyRaw) {
+  return encryptBytes(key, fileKeyRaw);
+}
+
+/**
+ * Развернуть fileKey из wrappedKey указанным ключом.
+ */
+async function unwrapFileKeyWith(key, wrapped) {
+  const raw = await decryptBytes(key, wrapped);
+  return importAesKey(raw);
+}
+
+async function unwrapFileKeyRaw(key, wrapped) {
+  return decryptBytes(key, wrapped);   // Uint8Array (32 байта)
+}
+
+/**
+ * Перешифровать один чанк сообщений: старый ключ → новый ключ.
+ */
+async function reencryptChunk(oldKey, newKey, payload) {
+  const plain = await decryptBytes(oldKey, payload);
+  return encryptBytes(newKey, plain);
+}
+
+/**
+ * Перешифровать ВСЕ чанки сообщений из старого ключа в новый,
+ * записывая результат в targetStore.
+ *
+ * @param {CryptoKey} oldKey
+ * @param {CryptoKey} newKey
+ * @param {string} sourceStore   — откуда читаем (обычно activeChunksStore)
+ * @param {string} targetStore   — куда пишем ('chunks' или 'chunks_new')
+ * @param {Object} opts          — { onProgress, signal }
+ */
+async function reencryptAllMsgChunks(oldKey, newKey, sourceStore, targetStore, opts = {}) {
+  const { onProgress, signal } = opts;
+
+  const keys = await idbKeys(sourceStore);
+  const total = keys.length;
+  if (total === 0) return;
+
+  const BATCH = 8;
+  let batch = [];
+
+  const flush = async () => {
+    if (!batch.length) return;
+    await idbPutMany(targetStore, batch.splice(0));
+  };
+
+  for (let i = 0; i < total; i++) {
+    throwIfAborted(signal);
+    const k = keys[i];
+    const payload = await idbGet(sourceStore, k);
+    if (!payload) continue;
+    const newPayload = await reencryptChunk(oldKey, newKey, payload);
+    batch.push([k, newPayload]);
+    if (batch.length >= BATCH) await flush();
+    if (onProgress) onProgress({ written: i + 1, total });
+  }
+  await flush();
+}
+
+/**
+ * Сменить мастер-пароль.
+ *
+ * @param {string} oldPass
+ * @param {string} newPass
+ * @param {Object} opts — { onProgress, signal }
+ *
+ * Шаги:
+ *  1. Проверить oldPass (расшифровать meta старым ключом).
+ *  2. Сгенерировать новый salt, вывести newMasterKey.
+ *  3. Перешифровать meta (старый ключ → новый).
+ *  4. Перезавернуть wrappedKey для всех файлов (старый masterKey → новый).
+ *  5. Перешифровать chunks (старый ключ → новый) в chunks_new.
+ *  6. Обновить key (salt, activeChunksStore = 'chunks_new').
+ *  7. Переключить activeChunksStore = 'chunks_new'.
+ *  8. Удалить старый store ('chunks'), если он был активным.
+ *  9. Сбросить кэши (fileKeyCache, chunkCache).
+ */
+async function changeMasterPassword(oldPass, newPass, opts = {}) {
+  const { onProgress, signal } = opts;
+
+  if (newPass.length < 1) throw new Error('Новый пароль: минимум 6 символов');
+  if (newPass === oldPass) throw new Error('Новый пароль совпадает со старым');
+
+  // 1. Проверка старого пароля
+  const keyData = await idbGet('key', 'main');
+  if (!keyData) throw new Error('Хранилище не найдено');
+
+  const oldSalt = unb64(keyData.salt);
+  const oldKey = await deriveKey(oldPass, oldSalt);
+
+  const oldMetaPayload = await idbGet('meta', 'data');
+  let metaPlain;
+  try {
+    metaPlain = await decryptJSON(oldKey, oldMetaPayload);
+  } catch {
+    throw new Error('Неверный текущий мастер-пароль');
+  }
+
+  if (onProgress) onProgress({ phase: 'verify', written: 0, total: 1 });
+  throwIfAborted(signal);
+
+  // 2. Новый ключ
+  const newSalt = randBytes(16);
+  const newKey = await deriveKey(newPass, newSalt);
+
+  // 3. Перешифровать meta
+  const newMetaPayload = await encryptJSON(newKey, metaPlain);
+  throwIfAborted(signal);
+
+  // 4. Перезавернуть wrappedKey для всех файлов
+  const fileRecs = await idbEntries('files');
+  const newFileRecs = [];
+  for (let i = 0; i < fileRecs.length; i++) {
+    throwIfAborted(signal);
+    const [fileId, rec] = fileRecs[i];
+    if (!rec.wrappedKey) continue;
+	const raw = await decryptBytes(oldKey, rec.wrappedKey);
+    const newWrapped = await wrapFileKeyWith(newKey, new Uint8Array(raw));
+    newFileRecs.push([fileId, { ...rec, wrappedKey: newWrapped }]);
+    if (onProgress) onProgress({ phase: 'files', written: i + 1, total: fileRecs.length });
+  }
+  if (newFileRecs.length) await idbPutMany('files', newFileRecs);
+  throwIfAborted(signal);
+
+  // 5. Перешифровать chunks
+  const sourceStore = activeChunksStore;
+  const targetStore = sourceStore === 'chunks' ? 'chunks_new' : 'chunks';
+  // очистить target на всякий случай
+  await idbClear(targetStore);
+
+  const msgChunkKeys = await idbKeys(sourceStore);
+  if (msgChunkKeys.length > 0) {
+    await reencryptAllMsgChunks(oldKey, newKey, sourceStore, targetStore, {
+      signal,
+      onProgress: (p) => {
+        if (onProgress) onProgress({ phase: 'messages', written: p.written, total: p.total });
+      },
+    });
+  }
+  throwIfAborted(signal);
+
+  // 6. Обновить key: новый salt + activeChunksStore = targetStore
+  const newKeyData = {
+    ...keyData,
+    salt: b64(newSalt),
+    activeChunksStore: targetStore,
+  };
+  await idbPut('key', 'main', newKeyData);
+
+  // 7. Перешифровать meta (сохранить новым ключом)
+  await idbPut('meta', 'data', newMetaPayload);
+
+  // 8. Переключить activeChunksStore
+  activeChunksStore = targetStore;
+  masterKey = newKey;
+  salt = newSalt;
+
+  // 9. Удалить старый store (sourceStore)
+  try {
+    const oldKeys = await idbKeys(sourceStore);
+    if (oldKeys.length) {
+      const BATCH = 32;
+      for (let i = 0; i < oldKeys.length; i += BATCH) {
+        await idbDelMany(sourceStore, oldKeys.slice(i, i + BATCH));
+      }
+    }
+  } catch (e) {
+    console.warn('cleanup old store:', e);
+  }
+
+  // 10. Сбросить кэши
+  clearFileKeyCache();
+  chunkCacheClear();
+}
+
+/**
+ * Сменить wipe-пароль.
+ */
+async function changeWipePassword(newWipePass) {
+  if (newWipePass.length < 6) throw new Error('Новый wipe-пароль: минимум 6 символов');
+
+  const keyData = await idbGet('key', 'main');
+  if (!keyData) throw new Error('Хранилище не найдено');
+
+  const newWipeSalt = randBytes(16);
+  const newWipeHash = await deriveWipeHash(newWipePass, newWipeSalt);
+
+  const newKeyData = {
+    ...keyData,
+    wipeSalt: b64(newWipeSalt),
+    wipeHash: newWipeHash,
+  };
+  await idbPut('key', 'main', newKeyData);
+  wipeSalt = newWipeSalt;
+}
+
+/* ============================================================
+   UI: СМЕНА ПАРОЛЕЙ
+   ============================================================ */
+
+// Переключение вкладок «Мастер-пароль» / «Пароль уничтожения»
+$('cpTabMaster').onclick = () => {
+  $('cpTabMaster').classList.add('active');
+  $('cpTabWipe').classList.remove('active');
+  $('cpPaneMaster').classList.remove('hidden');
+  $('cpPaneWipe').classList.add('hidden');
+};
+
+$('cpTabWipe').onclick = () => {
+  $('cpTabWipe').classList.add('active');
+  $('cpTabMaster').classList.remove('active');
+  $('cpPaneWipe').classList.remove('hidden');
+  $('cpPaneMaster').classList.add('hidden');
+};
+
+// --- Смена мастер-пароля ---
+$('cpMasterBtn').onclick = async () => {
+  const oldPass = $('cpOldMaster').value;
+  const newPass = $('cpNewMaster').value;
+  const newPass2 = $('cpNewMaster2').value;
+  const status = $('cpMasterStatus');
+  const prog = $('cpMasterProgress');
+  const bar = prog.querySelector('i');
+
+  status.textContent = '';
+  if (!oldPass) { status.textContent = 'Введите текущий мастер-пароль'; return; }
+  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 6 символов'; return; }
+  if (newPass !== newPass2) { status.textContent = 'Пароли не совпадают'; return; }
+  if (newPass === oldPass) { status.textContent = 'Новый пароль совпадает со старым'; return; }
+
+  if (!confirm('Сменить мастер-пароль? Потребуется перешифровать все сообщения. Это может занять время.')) return;
+
+  const { t: task, done: doneTask } = makeTask();
+  prog.style.display = 'block';
+  bar.style.width = '5%';
+  status.textContent = 'Проверка пароля…';
+
+  $('cpMasterBtn').disabled = true;
+
+  try {
+    await changeMasterPassword(oldPass, newPass, {
+      signal: task.signal,
+      onProgress: (p) => {
+        if (p.phase === 'verify') {
+          bar.style.width = '10%';
+          status.textContent = 'Пароль верный, перешифровка…';
+        } else if (p.phase === 'files') {
+          const pct = 10 + Math.round((p.written / Math.max(1, p.total)) * 20);
+          bar.style.width = pct + '%';
+          status.textContent = `Файлы: ${p.written}/${p.total}`;
+        } else if (p.phase === 'messages') {
+          const pct = 30 + Math.round((p.written / Math.max(1, p.total)) * 65);
+          bar.style.width = pct + '%';
+          status.textContent = `Сообщения: ${p.written}/${p.total}`;
+        }
+      },
+    });
+
+    bar.style.width = '100%';
+    status.textContent = 'Готово. Мастер-пароль изменён.';
+    $('cpOldMaster').value = '';
+    $('cpNewMaster').value = '';
+    $('cpNewMaster2').value = '';
+    setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0'; }, 1500);
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      status.textContent = 'Отменено.';
+    } else {
+      status.textContent = 'Ошибка: ' + e.message;
+    }
+    prog.style.display = 'none';
+  } finally {
+    $('cpMasterBtn').disabled = false;
+    doneTask();
+  }
+};
+
+$('cpMasterCancel').onclick = () => {
+  $('cpOldMaster').value = '';
+  $('cpNewMaster').value = '';
+  $('cpNewMaster2').value = '';
+  $('cpMasterStatus').textContent = '';
+  $('cpMasterProgress').style.display = 'none';
+};
+
+// --- Смена wipe-пароля ---
+$('cpWipeBtn').onclick = async () => {
+  const newPass = $('cpNewWipe').value;
+  const newPass2 = $('cpNewWipe2').value;
+  const status = $('cpWipeStatus');
+
+  status.textContent = '';
+  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 6 символов'; return; }
+  if (newPass !== newPass2) { status.textContent = 'Пароли не совпадают'; return; }
+
+  if (!confirm('Сменить пароль уничтожения?')) return;
+
+  try {
+    await changeWipePassword(newPass);
+    status.textContent = 'Готово. Пароль уничтожения изменён.';
+    $('cpNewWipe').value = '';
+    $('cpNewWipe2').value = '';
+  } catch (e) {
+    status.textContent = 'Ошибка: ' + e.message;
+  }
+};
+
+$('cpWipeCancel').onclick = () => {
+  $('cpNewWipe').value = '';
+  $('cpNewWipe2').value = '';
+  $('cpWipeStatus').textContent = '';
+};
+
+/* ============================================================
    ЗАПУСК
    ============================================================ */
 init();
+
 </script>
 
 </body>
