@@ -1408,6 +1408,70 @@ body.light .msg .txt mark.search-hit {
   color: var(--text, #fff);
 }
 
+.chat-info-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.5);
+  z-index: 10000; display: flex; align-items: flex-end;
+  animation: fadeIn .15s ease;
+}
+.chat-info-sheet {
+  width: 100%; max-height: 85vh; background: var(--card, #1a1a22);
+  color: var(--text, #fff); border-radius: 16px 16px 0 0;
+  display: flex; flex-direction: column;
+  animation: slideUp .2s ease;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.chat-info-grip {
+  width: 40px; height: 4px; background: var(--muted, #666);
+  border-radius: 2px; margin: 8px auto 4px;
+}
+.chat-info-header {
+  padding: 8px 16px 12px; border-bottom: 1px solid var(--border, #2a2a35);
+}
+.chat-info-header h3 { margin: 0 0 8px; font-size: 17px; }
+.chat-info-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted, #aaa); }
+.chat-info-stats b { color: var(--text, #fff); }
+.chat-info-kinds { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.chat-info-kind {
+  font-size: 12px; padding: 2px 8px; border-radius: 10px;
+  background: var(--card2, #222); color: var(--text, #fff);
+}
+.chat-info-files {
+  flex: 1; overflow-y: auto; padding: 8px 12px;
+}
+.chat-info-file {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px; border-radius: 10px; cursor: pointer;
+}
+.chat-info-file:active { background: var(--card2, #222); }
+.chat-info-file .icon { font-size: 22px; width: 28px; text-align: center; }
+.chat-info-file .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.chat-info-file .size { font-size: 12px; color: var(--muted, #aaa); }
+.chat-info-empty { padding: 24px; text-align: center; color: var(--muted, #aaa); }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
+
+.txt-collapsed { opacity: .9; }
+
+.txt-expand-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent, #6cf);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+  margin-left: 2px;
+  vertical-align: middle;
+  line-height: 1;
+}
+.txt-expand-btn:active { opacity: .6; }
+
+.txt-collapse-btn {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: .8;
+}
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -1628,6 +1692,8 @@ const CHUNK_SIZE = 200;               // сообщений в одном чан
 const RENDER_WINDOW = 120;            // сообщений в DOM одновременно
 const PERSIST_DEBOUNCE = 300;         // мс
 
+const MSG_COLLAPSE_THRESHOLD = 300;   // если длиннее — сворачиваем
+const MSG_COLLAPSE_PREVIEW   = 100;    // сколько символов показывать
 /* --- Файлы --- */
 const FILE_CHUNK_SIZE = 1024 * 1024;  // 1 МБ plaintext на чанк
 const FILE_MAX_SIZE   = 2 * 1024 * 1024 * 1024; // 2 ГБ — мягкий лимит
@@ -1648,6 +1714,7 @@ let meta = null;                      // { secrets, chats, files } — БЕЗ me
 let activeChatId = null;
 let chatMessages = null;              // плоский массив сообщений активного чата
 let msgIndex = new Map();             // id -> message
+const expandedMsgIds = new Set();     // id сообщений, развёрнутых пользователем
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
@@ -2731,6 +2798,7 @@ function renderScreen(name) {
     $('list').innerHTML = '';
     hideReplyPreview();
     hideCtxMenu();
+	expandedMsgIds.clear();
     showFab(false);
   }
 }
@@ -3055,6 +3123,7 @@ async function deleteChat(chatId) {
     activeChatId = null;
     chatMessages = null;
     msgIndex.clear();
+	expandedMsgIds.clear(); 
   }
   await flushPersistMeta();
 }
@@ -3072,11 +3141,15 @@ async function openChat(chatId) {
 
   chatMessages = await loadAllMessages(chatId);
   msgIndex.clear();
+  expandedMsgIds.clear();
   for (const m of chatMessages) msgIndex.set(m.id, m);
 
   $('chatsListView').classList.add('hidden');
   $('chatView').classList.remove('hidden');
   $('chatTitle').textContent = chat.title;
+
+  $('chatTitle').style.cursor = 'pointer';
+  $('chatTitle').onclick = () => openChatInfoSheet(activeChatId);
 
   showFab(false);
   document.querySelector('.topbar').classList.add('hidden');
@@ -3093,6 +3166,7 @@ function backToList() {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
+  expandedMsgIds.clear();
   pinSheetOpen = false;
   hideReplyPreview();
 
@@ -3276,12 +3350,55 @@ function renderMessages(opts = {}) {
       }
     }
 
-    if (m.text) {
-      const txt = document.createElement('div');
-      txt.className = 'txt';
-      appendLinkified(txt, m.text);
-      el.appendChild(txt);
-    }
+	if (m.text) {
+	  const txt = document.createElement('div');
+	  txt.className = 'txt';
+
+	  const isLong = m.text.length > MSG_COLLAPSE_THRESHOLD;
+	  const isSearching = !!searchQuery;                 // в поиске — всегда развёрнуто
+	  const isExpanded = expandedMsgIds.has(m.id) || isSearching || !isLong;
+
+	  if (!isExpanded) {
+		// --- свёрнутый вид: 20 символов + многоточие ---
+		const preview = m.text.slice(0, MSG_COLLAPSE_PREVIEW).trimEnd() + '…';
+		const span = document.createElement('span');
+		span.className = 'txt-collapsed';
+		span.textContent = preview;
+		txt.appendChild(span);
+
+		const toggle = document.createElement('button');
+		toggle.className = 'txt-expand-btn';
+		toggle.type = 'button';
+		toggle.title = 'Развернуть';
+		toggle.textContent = '▾';
+		toggle.onclick = (e) => {
+		  e.stopPropagation();
+		  expandedMsgIds.add(m.id);
+		  renderMessages({ preserveFocus: true });
+		};
+		txt.appendChild(toggle);
+	  } else {
+		// --- полный текст (как раньше) ---
+		appendLinkified(txt, m.text);
+
+		// кнопка «свернуть» — только для длинных и только если не в поиске
+		if (isLong && !isSearching) {
+		  const collapse = document.createElement('button');
+		  collapse.className = 'txt-expand-btn txt-collapse-btn';
+		  collapse.type = 'button';
+		  collapse.title = 'Свернуть';
+		  collapse.textContent = '▴';
+		  collapse.onclick = (e) => {
+			e.stopPropagation();
+			expandedMsgIds.delete(m.id);
+			renderMessages({ preserveFocus: true });
+		  };
+		  txt.appendChild(collapse);
+		}
+	  }
+
+	  el.appendChild(txt);
+	}
 
     /* --- Вложение --- */
     if (m.fileId && meta.files[m.fileId]) {
@@ -4402,6 +4519,15 @@ $('chatMenuBtn').onclick = (e) => {
   const chat = meta.chats.find(c => c.id === activeChatId);
   if (!chat) return;
 
+  // --- есть ли что разворачивать / сворачивать ---
+  const hasLong = chatMessages && chatMessages.some(
+    m => m.text && m.text.length > MSG_COLLAPSE_THRESHOLD
+  );
+  const hasExpandedLong = chatMessages && chatMessages.some(
+    m => m.text && m.text.length > MSG_COLLAPSE_THRESHOLD &&
+         expandedMsgIds.has(m.id)
+  );
+
   const items = [
     { label: '✏️ Переименовать', fn: async () => {
       const nv = await openEditor({ title: 'Название чата', value: chat.title });
@@ -4416,7 +4542,21 @@ $('chatMenuBtn').onclick = (e) => {
       chat.pinned = !chat.pinned;
       await flushPersistMeta();
     }},
+
+    // --- развернуть все длинные сообщения ---
+    ...(hasLong ? [{
+      label: '📖 Развернуть все сообщения',
+      fn: () => expandAllInChat()
+    }] : []),
+
+    // --- свернуть все развёрнутые длинные сообщения ---
+    ...(hasExpandedLong ? [{
+      label: '📕 Свернуть все сообщения',
+      fn: () => collapseAllInChat()
+    }] : []),
+
     { label: '📋 Скопировать чат', fn: () => copyChatToClipboard(chat) },
+
     { label: '🧹 Очистить чат', danger: true, fn: async () => {
       if (!confirm('Очистить все сообщения в этом чате?')) return;
       const msgs = chatMessages || [];
@@ -4425,18 +4565,21 @@ $('chatMenuBtn').onclick = (e) => {
       await clearChatMessages(activeChatId);
       chatMessages = [];
       msgIndex.clear();
+      expandedMsgIds.clear();          // ← добавить (см. предыдущий ответ)
       chat.lastPreview = '';
       chat.updatedAt = Date.now();
       await flushPersistMeta();
       renderPinBar();
       renderMessages({ scrollToBottom: true });
     }},
+
     { label: '🗑 Удалить чат', danger: true, fn: async () => {
       if (!confirm(`Удалить чат «${chat.title}»?`)) return;
       await deleteChat(chat.id);
       backToList();
     }},
   ];
+
   showCtxMenu(e, items);
 };
 
@@ -4611,6 +4754,7 @@ async function wipeAll(reason = '') {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
+  expandedMsgIds.clear(); 
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -4739,6 +4883,7 @@ $('lockBtn').onclick = () => {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
+  expandedMsgIds.clear();
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -4779,6 +4924,7 @@ window.addEventListener('pagehide', () => {
   meta = null;
   chatMessages = null;
   msgIndex.clear();
+  expandedMsgIds.clear(); 
 });
 
 /* ============================================================
@@ -5704,6 +5850,141 @@ $('cpWipeCancel').onclick = () => {
   $('cpNewWipe2').value = '';
   $('cpWipeStatus').textContent = '';
 };
+
+async function collectChatStats(chatId) {
+  const chat = meta.chats.find(c => c.id === chatId);
+  if (!chat) return null;
+
+  const count = chat.chunks || 0;
+  const keys = [];
+  for (let i = 0; i < count; i++) keys.push(chunkKey(chatId, i));
+  const payloads = await idbGetMany(activeChunksStore, keys);
+
+  let msgCount = 0;
+  let fileCount = 0;
+  const byKind = {};          // 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'other'
+  const files = [];           // [{ id, name, type, size }]
+
+  for (const p of payloads) {
+    if (!p) continue;
+    let msgs;
+    try { msgs = await decryptJSON(masterKey, p); } catch { continue; }
+    if (!Array.isArray(msgs)) continue;
+    msgCount += msgs.length;
+    for (const m of msgs) {
+      if (!m.fileId) continue;
+      const f = meta.files[m.fileId];
+      if (!f) continue;
+      fileCount++;
+      const kind = getViewKind(f);
+      byKind[kind] = (byKind[kind] || 0) + 1;
+      files.push({ id: f.id, name: f.name, type: f.type, size: f.size, kind });
+    }
+  }
+
+  return { msgCount, fileCount, byKind, files, chat };
+}
+
+async function openChatInfoSheet(chatId) {
+  const stats = await collectChatStats(chatId);
+  if (!stats) return;
+  const { chat, msgCount, fileCount, byKind, files } = stats;
+
+  if (document.querySelector('.chat-info-overlay')) return;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'chat-info-overlay';
+
+  const sheet = document.createElement('div');
+  sheet.className = 'chat-info-sheet';
+
+  // --- grip ---
+  const grip = document.createElement('div');
+  grip.className = 'chat-info-grip';
+  sheet.appendChild(grip);
+
+  // --- header ---
+  const header = document.createElement('div');
+  header.className = 'chat-info-header';
+
+  const h3 = document.createElement('h3');
+  h3.textContent = chat.title;
+  header.appendChild(h3);
+
+  const statsEl = document.createElement('div');
+  statsEl.className = 'chat-info-stats';
+  statsEl.innerHTML =
+    `Сообщений: <b>${msgCount}</b> &nbsp;·&nbsp; Файлов: <b>${fileCount}</b>`;
+  header.appendChild(statsEl);
+
+  if (fileCount > 0) {
+    const kinds = document.createElement('div');
+    kinds.className = 'chat-info-kinds';
+    const label = { image:'🖼 фото', video:'🎬 видео', audio:'🎵 аудио',
+                    pdf:'📕 PDF', text:'📄 текст', other:'📎 прочее' };
+    Object.entries(byKind).forEach(([k, n]) => {
+      const el = document.createElement('span');
+      el.className = 'chat-info-kind';
+      el.textContent = `${label[k] || k} · ${n}`;
+      kinds.appendChild(el);
+    });
+    header.appendChild(kinds);
+  }
+  sheet.appendChild(header);
+
+  // --- список файлов ---
+  const list = document.createElement('div');
+  list.className = 'chat-info-files';
+
+  if (files.length === 0) {
+    list.innerHTML = '<div class="chat-info-empty">В этом чате пока нет файлов</div>';
+  } else {
+    files.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'chat-info-file';
+
+      const icon = document.createElement('div');
+      icon.className = 'icon';
+      icon.textContent = fileIcon(f);
+
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = f.name;
+
+      const size = document.createElement('div');
+      size.className = 'size';
+      size.textContent = formatBytes(f.size);
+
+      row.append(icon, name, size);
+      row.onclick = () => {
+        overlay.remove();
+        openFile(f.id);          // ваш существующий обработчик
+      };
+      list.appendChild(row);
+    });
+  }
+  sheet.appendChild(list);
+
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', onKey); }
+  };
+  document.addEventListener('keydown', onKey);
+}
+
+function expandAllInChat() {
+  if (!chatMessages) return;
+  chatMessages.forEach(m => {
+    if (m.text && m.text.length > MSG_COLLAPSE_THRESHOLD) expandedMsgIds.add(m.id);
+  });
+  renderMessages();
+}
 
 /* ============================================================
    ЗАПУСК
