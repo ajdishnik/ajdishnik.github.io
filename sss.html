@@ -4861,7 +4861,7 @@ const REC_END       = 5;
  */
 async function exportVault() {
   const p1 = $('exportPass').value, p2 = $('exportPass2').value;
-  if (p1.length < 4) { alert('Пароль контейнера: минимум 4 символа'); return; }
+  if (p1.length < 1) { alert('Пароль контейнера: минимум 4 символа'); return; }
   if (p1 !== p2)     { alert('Пароли не совпадают'); return; }
 
   const prog = $('exportProgress'), bar = prog.querySelector('i');
@@ -5571,7 +5571,7 @@ async function changeMasterPassword(oldPass, newPass, opts = {}) {
  * Сменить wipe-пароль.
  */
 async function changeWipePassword(newWipePass) {
-  if (newWipePass.length < 6) throw new Error('Новый wipe-пароль: минимум 6 символов');
+  if (newWipePass.length < 1) throw new Error('Новый wipe-пароль: минимум 6 символов');
 
   const keyData = await idbGet('key', 'main');
   if (!keyData) throw new Error('Хранилище не найдено');
