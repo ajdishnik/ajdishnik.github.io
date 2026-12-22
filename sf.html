@@ -2615,7 +2615,6 @@ function showGallery(photos, startIndex = 0) {
   const total = photos.length;
   let index = Math.max(0, Math.min(startIndex, total - 1));
 
-  // --- Строим оболочку (используем showViewer для общего каркаса) ---
   const stage = document.createElement('div');
   stage.className = 'gallery-stage';
 
@@ -2623,17 +2622,14 @@ function showGallery(photos, startIndex = 0) {
   img.alt = photos[index].name || '';
   stage.appendChild(img);
 
-  // --- Счётчик ---
   const counter = document.createElement('div');
   counter.className = 'gallery-counter';
 
-  // --- Зоны тапа (левая / правая половина) ---
   const zoneLeft = document.createElement('div');
   zoneLeft.className = 'gallery-zone left';
   const zoneRight = document.createElement('div');
   zoneRight.className = 'gallery-zone right';
 
-  // --- Стрелки для десктопа ---
   const navPrev = document.createElement('button');
   navPrev.className = 'gallery-nav prev';
   navPrev.textContent = '‹';
@@ -2644,11 +2640,9 @@ function showGallery(photos, startIndex = 0) {
   navNext.textContent = '›';
   navNext.title = 'Следующее';
 
-  // --- Собираем всё в один контейнер ---
   const viewer = showViewer(() => stage);
   viewer.append(zoneLeft, zoneRight, counter, navPrev, navNext);
 
-  // --- Рендер текущего слайда ---
   const render = () => {
     img.src = photos[index].url;
     img.alt = photos[index].name || '';
@@ -2657,7 +2651,6 @@ function showGallery(photos, startIndex = 0) {
     navNext.disabled = index === total - 1;
   };
 
-  // --- Навигация ---
   const go = (delta) => {
     const next = index + delta;
     if (next < 0 || next >= total) return;
@@ -2665,23 +2658,31 @@ function showGallery(photos, startIndex = 0) {
     render();
   };
 
-  zoneLeft.onclick  = () => go(-1);  // левая половина → предыдущее
-  zoneRight.onclick = () => go(+1);  // правая половина → следующее
+  // Флаг: был ли только что свайп (чтобы погасить click на зоне)
+  let swipeJustHappened = false;
+
+  zoneLeft.onclick = () => {
+    if (swipeJustHappened) { swipeJustHappened = false; return; }
+    go(-1);
+  };
+  zoneRight.onclick = () => {
+    if (swipeJustHappened) { swipeJustHappened = false; return; }
+    go(+1);
+  };
   navPrev.onclick = () => go(-1);
   navNext.onclick = () => go(+1);
 
-  // --- Свайп по изображению ---
-  attachGallerySwipe(img, go);
+  // Свайп слушаем на stage (он под зонами, но события всплывают)
+  // Важно: зоны перехватывают pointerdown, поэтому слушаем на viewer целиком
+  attachGallerySwipe(viewer, go, () => { swipeJustHappened = true; });
 
-  // --- Клавиатура (десктоп) ---
   const onKey = (e) => {
-    if (e.key === 'ArrowLeft')  { e.preventDefault(); go(+1); } // влево = следующий (как свайп)
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(-1); } // вправо = предыдущий
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); go(+1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(-1); }
     if (e.key === 'Escape')     { viewer.remove(); document.removeEventListener('keydown', onKey); }
   };
   document.addEventListener('keydown', onKey);
 
-  // Убираем обработчик клавиатуры при закрытии крестиком/фоном
   const origRemove = viewer.remove.bind(viewer);
   viewer.remove = () => {
     document.removeEventListener('keydown', onKey);
@@ -2692,13 +2693,14 @@ function showGallery(photos, startIndex = 0) {
 }
 
 /**
- * Свайп по изображению в галерее.
+ * Свайп по области галереи.
  * Влево → go(+1) (следующее), вправо → go(-1) (предыдущее).
+ * onSwipe — колбэк, вызывается при срабатывании свайпа (чтобы погасить click).
  */
-function attachGallerySwipe(img, go) {
+function attachGallerySwipe(el, go, onSwipe) {
   let startX = 0, startY = 0, curX = 0;
   let active = false, decided = false, isHorizontal = false;
-  const THRESHOLD = 50; // порог срабатывания, px
+  const THRESHOLD = 50;
 
   const onDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2708,7 +2710,6 @@ function attachGallerySwipe(img, go) {
     startX = e.clientX;
     startY = e.clientY;
     curX = 0;
-    img.classList.add('swiping');
   };
 
   const onMove = (e) => {
@@ -2722,31 +2723,32 @@ function attachGallerySwipe(img, go) {
       isHorizontal = Math.abs(dx) > Math.abs(dy);
       if (!isHorizontal) {
         active = false;
-        img.classList.remove('swiping');
         return;
       }
     }
 
     curX = dx;
-    img.style.transform = `translateX(${curX}px)`;
   };
 
   const finish = () => {
     if (!active) return;
     active = false;
-    img.classList.remove('swiping');
-    img.style.transform = '';
 
-    if (curX <= -THRESHOLD) go(+1);       // свайп влево → следующее
-    else if (curX >= THRESHOLD) go(-1);   // свайп вправо → предыдущее
+    if (curX <= -THRESHOLD) {
+      if (onSwipe) onSwipe();
+      go(+1);
+    } else if (curX >= THRESHOLD) {
+      if (onSwipe) onSwipe();
+      go(-1);
+    }
     curX = 0;
   };
 
-  img.addEventListener('pointerdown', onDown);
-  img.addEventListener('pointermove', onMove);
-  img.addEventListener('pointerup', finish);
-  img.addEventListener('pointercancel', finish);
-  img.addEventListener('pointerleave', finish);
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
+  el.addEventListener('pointerleave', finish);
 }
 
 function showMediaViewer(url, tag) {
