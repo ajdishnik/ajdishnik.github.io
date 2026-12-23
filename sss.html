@@ -4080,53 +4080,38 @@ function appendLinkified(container, text) {
   };
 
   parts.forEach(p => {
-	// ССЫЛКИ
-    //if (p.type === 'link') {
-    //  const a = document.createElement('a');
-    //  a.className = 'chat-link';
-    //  a.href = p.value.startsWith('www.') ? 'https://' + p.value : p.value;
-    //  a.textContent = p.value;
-    //  a.target = '_blank';
-    // a.rel = 'noopener noreferrer';
-    //  container.appendChild(a);
-    //} else {
-    //  appendTextWithHits(container, p.value);
-    //}
-	
-	// Заглушка
-if (p.type === 'link') {
-  const span = document.createElement('span');
+    if (p.type === 'link') {
+      const span = document.createElement('span');
 
-  span.className = 'chat-link-copy';
-  span.textContent = p.value;
-  span.title = 'Нажмите, чтобы скопировать';
+      span.className = 'chat-link-copy';
+      span.textContent = p.value;
+      span.title = 'Нажмите, чтобы скопировать';
 
-  span.addEventListener('click', async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+      span.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
 
-    try {
-      await navigator.clipboard.writeText(p.value);
+        try {
+          await navigator.clipboard.writeText(p.value);
 
-      span.classList.add('copied');
-      span.title = 'Скопировано!';
+          span.classList.add('copied');
+          span.title = 'Скопировано!';
 
-      setTimeout(() => {
-        span.classList.remove('copied');
-        span.title = 'Нажмите, чтобы скопировать';
-      }, 1200);
+          setTimeout(() => {
+            span.classList.remove('copied');
+            span.title = 'Нажмите, чтобы скопировать';
+          }, 1200);
 
-    } catch (err) {
-      console.error('Ошибка копирования:', err);
+        } catch (err) {
+          console.error('Ошибка копирования:', err);
+        }
+      });
+
+      container.appendChild(span);
+    } else {
+      // ОБЫЧНЫЙ ТЕКСТ — с подсветкой поиска
+      appendTextWithHits(container, p.value);
     }
-  });
-
-  container.appendChild(span);
-  // КАЖДАЯ ССЫЛКА ЧЕРЕЗ ENTER
-  container.appendChild(document.createTextNode('\n'));
-}
-
-
   });
 }
 
