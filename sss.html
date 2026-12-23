@@ -1702,6 +1702,7 @@ body.wallpaper .menu-btn {
   -webkit-user-select: text;
   margin-right: 4px;
 
+
   /* Разрешаем выделение текста */
   user-select: text;
   -webkit-user-select: text;
@@ -1714,6 +1715,8 @@ body.wallpaper .menu-btn {
   display: block;
   margin-bottom: 4px;
 }
+
+
 
 .chat-link-copy.copied {
   color: #36c98f;
@@ -4119,6 +4122,8 @@ if (p.type === 'link') {
   });
 
   container.appendChild(span);
+  // КАЖДАЯ ССЫЛКА ЧЕРЕЗ ENTER
+  container.appendChild(document.createTextNode('\n'));
 }
 
 
