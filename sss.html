@@ -1415,18 +1415,28 @@ body.light .msg .txt mark.search-hit {
   animation: fadeIn .15s ease;
 }
 .chat-info-sheet {
-  width: 100%; max-height: 85vh; background: var(--card, #1a1a22);
-  color: var(--text, #fff); border-radius: 16px 16px 0 0;
-  display: flex; flex-direction: column;
+  width: 100%;
+  max-height: 85vh;              /* ← ограничивает высоту листа */
+  background: var(--card, #1a1a22);
+  color: var(--text, #fff);
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  flex-direction: column;        /* ← header + grid, grid скроллится */
+  overflow: hidden;              /* ← чтобы grid не вылезал */
   animation: slideUp .2s ease;
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 .chat-info-grip {
-  width: 40px; height: 4px; background: var(--muted, #666);
-  border-radius: 2px; margin: 8px auto 4px;
+  flex-shrink: 0;
+  width: 40px; height: 4px;
+  background: var(--muted, #666);
+  border-radius: 2px;
+  margin: 8px auto 4px;
 }
 .chat-info-header {
-  padding: 8px 16px 12px; border-bottom: 1px solid var(--border, #2a2a35);
+  flex-shrink: 0;                /* ← header не сжимается */
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid var(--border, #2a2a35);
 }
 .chat-info-header h3 { margin: 0 0 8px; font-size: 17px; }
 .chat-info-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted, #aaa); }
@@ -1606,21 +1616,30 @@ body.wallpaper .menu-btn {
 }
 
 .chat-info-thumbs {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-rows: 96px;          /* ← КЛЮЧЕВОЕ: фиксированная высота строки */
   gap: 6px;
   padding: 8px 12px 16px;
+  align-content: start;          /* ← ряды не растягиваются */
+  
 }
 
 .chat-info-thumb {
   position: relative;
-  aspect-ratio: 1 / 1;
+  width: 100%;
+  height: 100%;                  /* ← растягивается на всю grid-ячейку */
   border-radius: 10px;
   overflow: hidden;
   background: var(--card2, #222);
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
+
 .chat-info-thumb:active { opacity: .75; }
 
 .chat-info-thumb img {
@@ -6487,33 +6506,49 @@ async function openChatInfoSheet(chatId) {
   sheet.appendChild(grip);
 
   // ---------- header ----------
-  const header = document.createElement('div');
-  header.className = 'chat-info-header';
+// ---------- header ----------
+const header = document.createElement('div');
+header.className = 'chat-info-header';
 
-  const h3 = document.createElement('h3');
-  h3.textContent = chat.title;
-  header.appendChild(h3);
+// верхняя строка: название + кнопка закрытия
+const headerTop = document.createElement('div');
+headerTop.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px;';
 
-  const statsEl = document.createElement('div');
-  statsEl.className = 'chat-info-stats';
-  statsEl.innerHTML =
-    `Сообщений: <b>${msgCount}</b> &nbsp;·&nbsp; Файлов: <b>${fileCount}</b>`;
-  header.appendChild(statsEl);
+const h3 = document.createElement('h3');
+h3.textContent = chat.title;
+h3.style.margin = '0';
 
-  if (fileCount > 0) {
-    const kinds = document.createElement('div');
-    kinds.className = 'chat-info-kinds';
-    const label = { image:'🖼 фото', video:'🎬 видео', audio:'🎵 аудио',
-                    pdf:'📕 PDF', text:'📄 текст', other:'📎 прочее' };
-    Object.entries(byKind).forEach(([k, n]) => {
-      const el = document.createElement('span');
-      el.className = 'chat-info-kind';
-      el.textContent = `${label[k] || k} · ${n}`;
-      kinds.appendChild(el);
-    });
-    header.appendChild(kinds);
-  }
-  sheet.appendChild(header);
+const closeBtn = document.createElement('button');
+closeBtn.type = 'button';
+closeBtn.textContent = '✕';
+closeBtn.title = 'Закрыть';
+closeBtn.style.cssText = 'background:transparent; border:none; color:inherit; font-size:18px; cursor:pointer; padding:4px 8px;';
+closeBtn.onclick = () => overlay.remove();
+
+headerTop.append(h3, closeBtn);
+header.appendChild(headerTop);
+
+// статистика
+const statsEl = document.createElement('div');
+statsEl.className = 'chat-info-stats';
+statsEl.innerHTML = `Сообщений: <b>${msgCount}</b> &nbsp;·&nbsp; Файлов: <b>${fileCount}</b>`;
+statsEl.style.marginTop = '8px';
+header.appendChild(statsEl);
+
+if (fileCount > 0) {
+  const kinds = document.createElement('div');
+  kinds.className = 'chat-info-kinds';
+  const label = { image:'🖼 фото', video:'🎬 видео', audio:'🎵 аудио',
+                  pdf:'📕 PDF', text:'📄 текст', other:'📎 прочее' };
+  Object.entries(byKind).forEach(([k, n]) => {
+    const el = document.createElement('span');
+    el.className = 'chat-info-kind';
+    el.textContent = `${label[k] || k} · ${n}`;
+    kinds.appendChild(el);
+  });
+  header.appendChild(kinds);
+}
+sheet.appendChild(header);
 
   // ---------- сетка миниатюр ----------
   const grid = document.createElement('div');
@@ -6699,6 +6734,7 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // На случай, если pointer-события не поддерживаются — fallback через click
   // (но в современных браузерах pointerup всегда есть)
 }
+
 
 
 /* ============================================================
