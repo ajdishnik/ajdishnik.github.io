@@ -1005,6 +1005,7 @@
     place-items: center;
     padding: 20px;
     animation: rise .2s ease;
+	z-index: 10001;  /* выше листа */
   }
   .img-viewer img { max-width: 100%; max-height: 100%; border-radius: 10px; }
   .img-viewer video,
@@ -1542,6 +1543,134 @@ body.light .ctx-menu {
 }
 
 
+/* ============================================================
+   ТЕМА С ОБОЯМИ
+   ============================================================ */
+
+body.wallpaper {
+  --bg: #0a0a12;
+  --text: #eceaf5;
+  --dim: #8a87a8;
+  --card: rgba(18, 17, 32, 0.82);
+  --card2: rgba(255, 255, 255, 0.06);
+  --card2-hover: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #00e0a4;
+  --accent-soft: rgba(0, 224, 164, 0.12);
+  --danger: #ff5e6c;
+  --danger-soft: rgba(255, 94, 108, 0.12);
+  --msg-bg: linear-gradient(
+    145deg,
+    rgba(30, 30, 48, 0.9),
+    rgba(18, 18, 32, 0.88)
+  );
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.2);
+
+  background: transparent;
+  color: var(--text);
+}
+
+/* Фоновая картинка */
+body.wallpaper::before {
+  content: '';
+  position: fixed;
+  inset: -12px;
+  z-index: -1;
+  background-image: var(--wallpaper-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(10px) brightness(0.55);
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+body.wallpaper .card,
+body.wallpaper .clock,
+body.wallpaper .tabs,
+body.wallpaper .chat-item,
+body.wallpaper .ctx-menu,
+body.wallpaper .modal,
+body.wallpaper .pin-sheet {
+  background: rgba(18, 17, 32, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Кнопка темы */
+body.wallpaper .icon-btn,
+body.wallpaper .menu-btn {
+  background: rgba(255, 255, 255, 0.8);
+  color: #1b1b1f;
+}
+
+.chat-info-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  padding: 8px 12px 16px;
+}
+
+.chat-info-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card2, #222);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.chat-info-thumb:active { opacity: .75; }
+
+.chat-info-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  position: absolute;   /* ← важно: перекрывает иконку и размер */
+  inset: 0;
+}
+
+.chat-info-thumb .thumb-icon {
+  font-size: 34px;
+  color: var(--text, #fff);
+  opacity: .85;
+}
+
+.chat-info-thumb .thumb-badge {
+  position: absolute;
+  left: 4px; bottom: 4px;
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  max-width: calc(100% - 8px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.chat-info-thumb .thumb-size {
+  position: absolute;
+  right: 4px; top: 4px;
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+.chat-info-thumb.is-loading::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent);
+  animation: thumbShimmer 1.2s infinite;
+}
+@keyframes thumbShimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -1616,6 +1745,12 @@ body.light .ctx-menu {
       </div>
 
       <button class="icon-btn" id="themeBtn" title="Тема">🌙</button>
+	  
+	  <input
+		  type="file"
+		  id="wallpaperPicker"
+		  accept="image/*"
+		  hidden>
     </div>
 
     <!-- Основные вкладки -->
@@ -1912,7 +2047,7 @@ body.light .ctx-menu {
    ============================================================ */
 const DB_NAME = 'vault_db_v4';
 const DB_VERSION = 3;                 // ← подняли: добавлен store 'fileChunks'
-const LS_THEME = 'vault_theme';
+
 const LS_ATTEMPTS = 'vault_attempts_v4';
 const PBKDF2_ITER = 200000;
 const WIPE_ITER = 200000;
@@ -3909,8 +4044,19 @@ function appendLinkified(container, text) {
 }
 
 function highlightMessage(id) {
-  const el = document.querySelector(`.msg[data-id="${id}"]`);
-  if (!el) return;
+  // если сообщение не в DOM — перерисуем окно вокруг него
+  let el = document.querySelector(`.msg[data-id="${id}"]`);
+  if (!el) {
+    const idx = chatMessages ? chatMessages.findIndex(m => m.id === id) : -1;
+    if (idx < 0) return;
+
+    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
+    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
+    renderMessages({ focusId: id });
+
+    el = document.querySelector(`.msg[data-id="${id}"]`);
+    if (!el) return;
+  }
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   el.classList.add('highlight');
   setTimeout(() => el.classList.remove('highlight'), 1000);
@@ -4060,33 +4206,41 @@ async function fillImagePreview(wrap, fileId) {
 }
 
 /* ---------- Открытие файла ---------- */
-async function openFile(fileId) {
+async function openFile(fileId, opts = {}) {
+
   const f = meta.files[fileId];
   if (!f) return;
+
+  const box = $('chatBox');
+  const savedScrollTop = box ? box.scrollTop : 0;
+
+  const restore = () => {
+    const b = $('chatBox');
+    if (b) b.scrollTop = savedScrollTop;
+  };
 
   const kind = getViewKind(f);
 
   try {
     if (kind === 'image') {
-      return openGalleryForFile(fileId);
+      await openGalleryForFile(fileId);
+      restore();
+      return;
     }
-
     if (kind === 'other') {
-      // скачиваем потоково
-      return await downloadFile(fileId);
+      await downloadFile(fileId);
+      restore();
+      return;
     }
-
-    // для video/audio/pdf/text нужен URL — собираем Blob
     const blob = await readFileBlob(fileId);
     const url = URL.createObjectURL(blob);
     putUrlCache(fileId, url, blob.size);
-
-    if (kind === 'video') return showMediaViewer(url, 'video');
-    if (kind === 'audio') return showMediaViewer(url, 'audio');
-    if (kind === 'pdf')   return showPdfViewer(url);
-    if (kind === 'text')  return showTextViewer(url);
+    if (kind === 'video') { showMediaViewer(url, 'video'); restore(); return; }
+    if (kind === 'audio') { showMediaViewer(url, 'audio'); restore(); return; }
+    if (kind === 'pdf')   { showPdfViewer(url); restore(); return; }
+    if (kind === 'text')  { showTextViewer(url); restore(); return; }
   } catch (e) {
-    if (e.name !== 'AbortError') alert('Ошибка открытия файла: ' + e.message);
+    if (e.name !== 'AbortError') alert('Ошибка: ' + e.message);
   }
 }
 
@@ -4118,6 +4272,9 @@ function showGallery(items, startIndex = 0) {
   let index = Math.max(0, Math.min(startIndex, total - 1));
   const loadedUrls = new Set();   // fileId, для которых мы создали URL в этой галерее
 
+  const box = $('chatBox');
+  const savedScrollTop = box ? box.scrollTop : 0;
+  
   const stage = document.createElement('div');
   stage.className = 'gallery-stage';
 
@@ -4225,12 +4382,13 @@ function showGallery(items, startIndex = 0) {
   };
   document.addEventListener('keydown', onKey);
 
-  const origRemove = viewer.remove.bind(viewer);
-  viewer.remove = () => {
-    document.removeEventListener('keydown', onKey);
-    // URL'ы не ревокаем — они в LRU-кэше, чтобы при повторном открытии не перечитывать
-    origRemove();
-  };
+	const origRemove = viewer.remove.bind(viewer);
+	viewer.remove = () => {
+	  document.removeEventListener('keydown', onKey);
+	  origRemove();
+	  const b = $('chatBox');
+	  if (b) b.scrollTop = savedScrollTop;   // ← добавить
+	};
 
   render();
 }
@@ -4294,6 +4452,9 @@ function showViewer(buildContent) {
   const v = document.createElement('div');
   v.className = 'img-viewer';
 
+  const box = $('chatBox');
+  const savedScrollTop = box ? box.scrollTop : 0;
+
   const close = document.createElement('button');
   close.className = 'close';
   close.textContent = '✕';
@@ -4301,6 +4462,14 @@ function showViewer(buildContent) {
 
   v.onclick = (e) => { if (e.target === v) v.remove(); };
   v.append(buildContent(), close);
+
+  const origRemove = v.remove.bind(v);
+  v.remove = () => {
+    origRemove();
+    const b = $('chatBox');
+    if (b) b.scrollTop = savedScrollTop;
+  };
+
   document.body.appendChild(v);
   return v;
 }
@@ -4659,18 +4828,179 @@ $('clock').onclick = async () => {
 };
 
 /* ============================================================
-   ТЕМА
+   ТЕМА: СВЕТЛАЯ / ТЁМНАЯ / ОБОИ
    ============================================================ */
-function applyTheme(isDark) {
-  document.body.classList.toggle('light', !isDark);
-  $('themeBtn').textContent = isDark ? '🌙' : '☀️';
+
+const LS_THEME = 'vault_theme';
+let themeStep = 0;
+const LS_WALLPAPER = 'vault_wallpaper';
+
+function applyTheme(theme) {
+  const validThemes = ['light', 'dark', 'wallpaper'];
+
+  if (!validThemes.includes(theme)) {
+    theme = 'light';
+  }
+
+  const wallpaper = localStorage.getItem(LS_WALLPAPER);
+
+  // Если обои не выбраны — используем светлую тему
+  if (theme === 'wallpaper' && !wallpaper) {
+    theme = 'light';
+  }
+
+  document.body.classList.toggle('light', theme === 'light');
+  document.body.classList.toggle('wallpaper', theme === 'wallpaper');
+
+  // Иконка кнопки
+  $('themeBtn').textContent =
+    theme === 'dark' ? '🌙' :
+    theme === 'wallpaper' ? '🖼️' : '☀️';
+
+  // Цвет системной панели
+  const themeColor =
+    theme === 'dark' ? '#0a0a12' : '#eef2f3';
+
   document.querySelector('meta[name="theme-color"]')
-    .setAttribute('content', isDark ? '#0a0a12' : '#eef2f3');
-  document.documentElement.style.backgroundColor = isDark ? '#0a0a12' : '#eef2f3';
-  try { localStorage.setItem(LS_THEME, isDark ? 'dark' : 'light'); } catch {}
+    .setAttribute('content', themeColor);
+
+  document.documentElement.style.backgroundColor = themeColor;
+
+  // Устанавливаем фоновое изображение
+	if (theme === 'wallpaper') {
+	  document.body.style.setProperty(
+		'--wallpaper-image',
+		`url("${wallpaper}")`
+	  );
+	} else {
+	  document.body.style.removeProperty('--wallpaper-image');
+
+	  // Удаляем сохранённые обои
+	  localStorage.removeItem(LS_WALLPAPER);
+	}
+
+  localStorage.setItem(LS_THEME, theme);
+
+  return theme;
 }
 
-$('themeBtn').onclick = () => applyTheme(document.body.classList.contains('light'));
+
+// Переключение тем
+$('themeBtn').onclick = () => {
+  themeStep = (themeStep + 1) % 3;
+
+  if (themeStep === 1) {
+    applyTheme('light');
+  }
+  else if (themeStep === 2) {
+    applyTheme('dark');
+  }
+  else {
+    const picker = $('wallpaperPicker');
+    picker.value = '';
+
+    // Сохраняем состояние перед открытием диалога
+    picker.click();
+  }
+};
+
+function clearWallpaper() {
+  localStorage.removeItem(LS_WALLPAPER);
+  document.body.style.removeProperty('--wallpaper-image');
+
+  themeStep = 0;
+  applyTheme('light');
+}
+
+// Выбор картинки
+$('wallpaperPicker').onchange = async (e) => {
+	const file = e.target.files[0];
+
+	if (!file) {
+	  localStorage.removeItem(LS_WALLPAPER);
+
+	  themeStep = 0;
+	  applyTheme('light');
+
+	  e.target.value = '';
+	  return;
+	}
+
+  if (!file.type.startsWith('image/')) {
+    alert('Выберите изображение.');
+    applyTheme('light');
+    return;
+  }
+
+  try {
+    // Ограничиваем размер исходного файла
+    if (file.size > 15 * 1024 * 1024) {
+      alert('Изображение слишком большое. Максимальный размер — 15 МБ.');
+      applyTheme('light');
+      return;
+    }
+
+    // Читаем изображение
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    // Уменьшаем изображение для экономии localStorage
+    const compressed = await new Promise((resolve, reject) => {
+      const img = new Image();
+
+      img.onload = () => {
+        const maxSize = 1920;
+        const scale = Math.min(
+          1,
+          maxSize / Math.max(img.width, img.height)
+        );
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Не удалось обработать изображение'));
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        resolve(canvas.toDataURL('image/jpeg', 0.99));
+      };
+
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+
+    // Сохраняем картинку
+    localStorage.setItem(LS_WALLPAPER, compressed);
+
+    // Включаем тему с обоями
+    applyTheme('wallpaper');
+	themeStep = 0;
+  } catch (err) {
+    console.error('Wallpaper error:', err);
+    alert('Не удалось сохранить изображение. Возможно, недостаточно места.');
+    applyTheme('light');
+  }
+
+  e.target.value = '';
+};
+
+$('wallpaperPicker').addEventListener('cancel', () => {
+  localStorage.removeItem(LS_WALLPAPER);
+
+  themeStep = 0;
+  applyTheme('light');
+
+  $('wallpaperPicker').value = '';
+});
 
 /* ============================================================
    ВКЛАДКИ
@@ -4959,9 +5289,9 @@ async function createChat() {
    ИНИЦИАЛИЗАЦИЯ
    ============================================================ */
 async function init() {
-  const savedTheme = localStorage.getItem(LS_THEME);
-  applyTheme(savedTheme !== 'light');
-  tickClock();
+	const savedTheme = localStorage.getItem(LS_THEME) || 'light';
+	applyTheme(savedTheme);
+    tickClock();
 
   let keyData = null;
   try {
@@ -6112,8 +6442,8 @@ async function collectChatStats(chatId) {
 
   let msgCount = 0;
   let fileCount = 0;
-  const byKind = {};          // 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'other'
-  const files = [];           // [{ id, name, type, size }]
+  const byKind = {};
+  const files = [];   // { id, name, type, size, kind, msgId }
 
   for (const p of payloads) {
     if (!p) continue;
@@ -6128,7 +6458,10 @@ async function collectChatStats(chatId) {
       fileCount++;
       const kind = getViewKind(f);
       byKind[kind] = (byKind[kind] || 0) + 1;
-      files.push({ id: f.id, name: f.name, type: f.type, size: f.size, kind });
+      files.push({
+        id: f.id, name: f.name, type: f.type, size: f.size,
+        kind, msgId: m.id
+      });
     }
   }
 
@@ -6148,12 +6481,11 @@ async function openChatInfoSheet(chatId) {
   const sheet = document.createElement('div');
   sheet.className = 'chat-info-sheet';
 
-  // --- grip ---
   const grip = document.createElement('div');
   grip.className = 'chat-info-grip';
   sheet.appendChild(grip);
 
-  // --- header ---
+  // ---------- header ----------
   const header = document.createElement('div');
   header.className = 'chat-info-header';
 
@@ -6182,38 +6514,59 @@ async function openChatInfoSheet(chatId) {
   }
   sheet.appendChild(header);
 
-  // --- список файлов ---
-  const list = document.createElement('div');
-  list.className = 'chat-info-files';
+  // ---------- сетка миниатюр ----------
+  const grid = document.createElement('div');
+  grid.className = 'chat-info-thumbs';
 
   if (files.length === 0) {
-    list.innerHTML = '<div class="chat-info-empty">В этом чате пока нет файлов</div>';
+    const empty = document.createElement('div');
+    empty.className = 'chat-info-empty';
+    empty.style.gridColumn = '1 / -1';
+    empty.textContent = 'В этом чате пока нет файлов';
+    grid.appendChild(empty);
   } else {
     files.forEach(f => {
-      const row = document.createElement('div');
-      row.className = 'chat-info-file';
+      const cell = document.createElement('div');
+      cell.className = 'chat-info-thumb is-loading';
+      cell.dataset.fileId = f.id;
+
+      const sz = document.createElement('div');
+      sz.className = 'thumb-size';
+      sz.textContent = formatBytes(f.size);
 
       const icon = document.createElement('div');
-      icon.className = 'icon';
+      icon.className = 'thumb-icon';
       icon.textContent = fileIcon(f);
 
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = f.name;
+      cell.append(icon, sz);
 
-      const size = document.createElement('div');
-      size.className = 'size';
-      size.textContent = formatBytes(f.size);
+      if (f.kind === 'image') {
+        loadThumbIntoCell(cell, f.id).catch(err => {
+          console.error('thumb load failed:', f.id, err);
+        });
+      }
 
-      row.append(icon, name, size);
-      row.onclick = () => {
-        overlay.remove();
-        openFile(f.id);          // ваш существующий обработчик
-      };
-      list.appendChild(row);
+      attachCellHandlers(cell, {
+		onTap: () => {
+		  openFile(f.id).catch(err => {
+			console.error('openFile failed:', err);
+			alert('Ошибка: ' + err.message);
+		  });
+		},
+        onLongPress: () => {
+          overlay.remove();
+          highlightMessage(f.msgId);
+        },
+        onContext: () => {
+          overlay.remove();
+          highlightMessage(f.msgId);
+        },
+      });
+
+      grid.appendChild(cell);
     });
   }
-  sheet.appendChild(list);
+  sheet.appendChild(grid);
 
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
@@ -6223,7 +6576,10 @@ async function openChatInfoSheet(chatId) {
   });
 
   const onKey = (e) => {
-    if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', onKey); }
+    if (e.key === 'Escape') {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    }
   };
   document.addEventListener('keydown', onKey);
 }
@@ -6235,6 +6591,114 @@ function expandAllInChat() {
   });
   renderMessages();
 }
+
+async function loadThumbIntoCell(cell, fileId) {
+  const f = meta.files[fileId];
+  if (!f) { console.warn('thumb: no meta', fileId); return; }
+
+  try {
+    let blob = null;
+    if (f.thumbInfo) {
+      try {
+        blob = await getThumbBlob(fileId);
+      } catch (e) {
+        console.warn('getThumbBlob failed', fileId, e);
+        blob = null;
+      }
+    }
+    if (!blob) {
+      console.log('thumb: fallback readFileBlob', fileId);
+      blob = await readFileBlob(fileId);
+    }
+    if (!blob) { console.warn('thumb: no blob', fileId); cell.classList.remove('is-loading'); return; }
+
+    const url = URL.createObjectURL(blob);
+    const img = document.createElement('img');
+    img.alt = f.name;
+    img.loading = 'eager';
+    img.src = url;
+
+    img.onload = () => {
+      cell.classList.remove('is-loading');
+      cell.querySelector('.thumb-icon')?.remove();
+      cell.insertBefore(img, cell.firstChild);
+    };
+    img.onerror = () => {
+      cell.classList.remove('is-loading');
+      URL.revokeObjectURL(url);
+    };
+  } catch (e) {
+    console.error('loadThumbIntoCell failed', fileId, e);
+    cell.classList.remove('is-loading');
+  }
+}
+
+function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
+  let timer = null;
+  let moved = false;
+  let longFired = false;
+  let startX = 0, startY = 0;
+  let downTime = 0;
+
+  const clear = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+  };
+
+  const onDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    moved = false;
+    longFired = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    downTime = Date.now();
+    clear();
+    timer = setTimeout(() => {
+      timer = null;
+      if (!moved) {
+        longFired = true;
+        onLongPress();
+      }
+    }, 500);
+  };
+
+  const onMove = (e) => {
+    if (moved) return;
+    if (Math.abs(e.clientX - startX) > 8 || Math.abs(e.clientY - startY) > 8) {
+      moved = true;
+      clear();
+    }
+  };
+
+  const onUp = (e) => {
+    clear();
+    if (longFired) return;
+    if (moved) return;
+    if (Date.now() - downTime > 500) return;   // долгий, но не сработал (сдвиг)
+    // короткий тап
+    onTap();
+  };
+
+  const onCancel = () => {
+    clear();
+    moved = true;
+  };
+
+  cell.addEventListener('pointerdown', onDown);
+  cell.addEventListener('pointermove', onMove);
+  cell.addEventListener('pointerup', onUp);
+  cell.addEventListener('pointercancel', onCancel);
+  cell.addEventListener('pointerleave', onCancel);
+
+  // ПКМ
+  cell.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    onContext();
+  });
+
+  // На случай, если pointer-события не поддерживаются — fallback через click
+  // (но в современных браузерах pointerup всегда есть)
+}
+
 
 /* ============================================================
    ЗАПУСК
