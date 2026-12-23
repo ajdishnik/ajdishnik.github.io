@@ -804,25 +804,25 @@
   }
 
   /* Превью изображения в сообщении */
-  .img-preview {
-    margin-top: 6px;
-    max-width: 320px;
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--card2);
-    border: 1px solid var(--border);
-    cursor: pointer;
-    transition: border-color .2s, transform .15s;
-  }
+.img-preview {
+  display: block;          /* ← было inline-block */
+  width: fit-content;      /* ← ширина по фото */
+  max-width: 100%;
+  margin: 0 auto;          /* ← центрируем */
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card2, #222);
+  line-height: 0;
+}
+
+.img-preview img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
   .img-preview:hover { border-color: var(--border-focus); transform: scale(1.01); }
-  .img-preview img {
-    display: block;
-    max-width: 100%;
-    max-height: 240px;
-    object-fit: cover;
-    width: auto;
-    height: auto;
-  }
+
   .img-preview .img-placeholder {
     padding: 18px 12px;
     font-size: 12px;
@@ -1192,30 +1192,34 @@
   #importForm { margin-top: 8px; }
 
   /* ============ Галерея фото ============ */
-    .img-viewer .gallery-stage {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    padding: calc(50px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
-             calc(70px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
-    box-sizing: border-box;
-    overflow: hidden;
-  }
-  .img-viewer .gallery-stage img {
-    display: block;
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    border-radius: 10px;
-    object-fit: contain;
-    user-select: none;
-    -webkit-user-drag: none;
-    transition: transform .2s ease;
-  }
-  .img-viewer .gallery-stage img.swiping {
+.img-viewer .gallery-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  padding: calc(50px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+           calc(70px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.img-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 10px;
+  object-fit: contain;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform .2s ease;
+}
+  .img-viewer img.swiping {
     transition: none;
   }
 
@@ -4153,74 +4157,84 @@ async function fillImagePreview(wrap, fileId) {
   if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
 
   try {
-    // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его (редко, но бывает)
+    // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его
     const cachedFull = touchUrlCache(fileId);
     if (cachedFull) {
       wrap.dataset.url = cachedFull.url;
       const img = document.createElement('img');
-      img.src = cachedFull.url;
       img.alt = f.name;
-      img.loading = 'lazy';
       img.onclick = () => openGalleryForFile(fileId);
-      img.onload = () => { if (ph) ph.remove(); };
+      img.onload = () => {
+        if (ph) ph.remove();
+        maybeStickToBottom();
+      };
+      img.onerror = () => { if (ph) ph.textContent = '⚠️ не удалось'; };
+      img.src = cachedFull.url;                // ← src ПОСЛЕ onload/onerror
       wrap.appendChild(img);
       return;
     }
 
-    // 2) иначе — thumb (локальный URL, НЕ в urlCache)
+    // 2) иначе — thumb
     let blob = null;
     if (f.thumbInfo) {
       blob = await getThumbBlob(fileId);
     }
     if (!blob) {
-      // fallback — полный файл (кладём в LRU, т.к. он большой)
+      // fallback — полный файл
       blob = await readFileBlob(fileId);
       const url = URL.createObjectURL(blob);
       putUrlCache(fileId, url, blob.size);
       wrap.dataset.url = url;
       const img = document.createElement('img');
-      img.src = url;
       img.alt = f.name;
-      img.loading = 'lazy';
       img.onclick = () => openGalleryForFile(fileId);
-      img.onload = () => { if (ph) ph.remove(); };
+      img.onload = () => {
+        if (ph) ph.remove();
+        maybeStickToBottom();
+      };
+      img.onerror = () => { if (ph) ph.textContent = '⚠️ не удалось'; };
+      img.src = url;
       wrap.appendChild(img);
       return;
     }
 
-    // thumb — локальный URL, ревокаем при удалении элемента
+    // thumb — локальный URL
     const thumbUrl = URL.createObjectURL(blob);
     wrap.dataset.thumbUrl = thumbUrl;
     wrap.dataset.url = thumbUrl;
 
     const img = document.createElement('img');
-    img.src = thumbUrl;
     img.alt = f.name;
-    img.loading = 'lazy';
     img.onclick = () => openGalleryForFile(fileId);
-    img.onload = () => { if (ph) ph.remove(); };
-    img.onerror = () => { if (ph) ph.textContent = '⚠️ не удалось'; };
-    wrap.appendChild(img);
-
-    // ревокаем thumbUrl, когда элемент уйдёт из DOM (или при следующем рендере)
-    // Простой способ: MutationObserver не нужен — ревокаем по 'load' через таймаут?
-    // Нет: thumbUrl нужен, пока img в DOM. Ревокаем при удалении wrap из DOM:
-    const revoke = () => { try { URL.revokeObjectURL(thumbUrl); } catch {} };
-    // Пытаемся отследить удаление через MutationObserver на chatBox
-    // Проще: ревокаем при следующем renderMessages (chatBox.innerHTML = '')
-    // Но для этого нужен список. Сделаем проще: не ревокаем — thumb маленький,
-    // при следующем рендере старый URL всё равно утечёт. Чтобы не течь —
-    // используем WeakMap? Нет. Просто ревокаем через 60 сек после load:
     img.onload = () => {
       if (ph) ph.remove();
-      setTimeout(revoke, 60000);
+      maybeStickToBottom();
     };
+    img.onerror = () => {
+      if (ph) ph.textContent = '⚠️ не удалось';
+      URL.revokeObjectURL(thumbUrl);
+    };
+    img.src = thumbUrl;
+    wrap.appendChild(img);
+
+    // ревокаем через 60 сек (на случай, если wrap удалён раньше)
+    setTimeout(() => {
+      try { URL.revokeObjectURL(thumbUrl); } catch {}
+    }, 60000);
   } catch (e) {
     if (ph) {
       ph.textContent = (e.message && /старом формате|wrappedKey|chunkCount|Не найден/.test(e.message))
         ? '⚠️ файл недоступен'
         : '⚠️ ошибка расшифровки';
     }
+  }
+}
+
+function maybeStickToBottom() {
+  const box = $('chatBox');
+  if (!box) return;
+  if (box.scrollHeight - box.scrollTop - box.clientHeight < 100) {
+    box.scrollTop = box.scrollHeight;
   }
 }
 
