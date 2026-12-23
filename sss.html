@@ -1694,6 +1694,22 @@ body.wallpaper .menu-btn {
   100% { transform: translateX(100%); }
 }
 
+.chat-link-copy {
+  color: #579bff;
+  cursor: pointer;
+
+  /* Разрешаем выделение текста */
+  user-select: text;
+  -webkit-user-select: text;
+
+  /* Не показываем стандартное поведение ссылки */
+  text-decoration: none;
+}
+
+.chat-link-copy.copied {
+  color: #36c98f;
+}
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -4052,17 +4068,51 @@ function appendLinkified(container, text) {
   };
 
   parts.forEach(p => {
-    if (p.type === 'link') {
-      const a = document.createElement('a');
-      a.className = 'chat-link';
-      a.href = p.value.startsWith('www.') ? 'https://' + p.value : p.value;
-      a.textContent = p.value;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      container.appendChild(a);
-    } else {
-      appendTextWithHits(container, p.value);
+	// ССЫЛКИ
+    //if (p.type === 'link') {
+    //  const a = document.createElement('a');
+    //  a.className = 'chat-link';
+    //  a.href = p.value.startsWith('www.') ? 'https://' + p.value : p.value;
+    //  a.textContent = p.value;
+    //  a.target = '_blank';
+    // a.rel = 'noopener noreferrer';
+    //  container.appendChild(a);
+    //} else {
+    //  appendTextWithHits(container, p.value);
+    //}
+	
+	// Заглушка
+if (p.type === 'link') {
+  const span = document.createElement('span');
+
+  span.className = 'chat-link-copy';
+  span.textContent = p.value;
+  span.title = 'Нажмите, чтобы скопировать';
+
+  span.addEventListener('click', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    try {
+      await navigator.clipboard.writeText(p.value);
+
+      span.classList.add('copied');
+      span.title = 'Скопировано!';
+
+      setTimeout(() => {
+        span.classList.remove('copied');
+        span.title = 'Нажмите, чтобы скопировать';
+      }, 1200);
+
+    } catch (err) {
+      console.error('Ошибка копирования:', err);
     }
+  });
+
+  container.appendChild(span);
+}
+
+
   });
 }
 
