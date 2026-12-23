@@ -1695,8 +1695,12 @@ body.wallpaper .menu-btn {
 }
 
 .chat-link-copy {
+  display: inline-block;
   color: #579bff;
   cursor: pointer;
+  user-select: text;
+  -webkit-user-select: text;
+  margin-right: 4px;
 
   /* Разрешаем выделение текста */
   user-select: text;
@@ -1704,6 +1708,11 @@ body.wallpaper .menu-btn {
 
   /* Не показываем стандартное поведение ссылки */
   text-decoration: none;
+}
+
+.chat-link-copy {
+  display: block;
+  margin-bottom: 4px;
 }
 
 .chat-link-copy.copied {
