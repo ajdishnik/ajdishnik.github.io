@@ -1722,8 +1722,9 @@ body.wallpaper .menu-btn {
 
 .scroll-down-btn {
   position: absolute;
-  right: 16px;
-  bottom: 90px;              /* над полем ввода; подберите под ваш layout */
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 90px;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -1737,11 +1738,17 @@ body.wallpaper .menu-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.6;
+  opacity: 0.4;
   transition: opacity 0.15s, transform 0.15s;
 }
-.scroll-down-btn:hover { opacity: 1; transform: translateY(-2px); }
-.scroll-down-btn:active { transform: translateY(0); }
+.scroll-down-btn:hover {
+  opacity: 1;
+  transform: translateX(-50%) translateY(-2px);
+}
+.scroll-down-btn:active {
+  transform: translateX(-50%) translateY(0);
+}
+
 
 #chatView { position: relative; }
 
@@ -1912,7 +1919,7 @@ body.wallpaper .menu-btn {
         <!-- Сообщения -->
         <div class="chat-box" id="chatBox"></div>
 		
-		<button id="scrollDownBtn" class="scroll-down-btn" title="В конец" style="display:none;">⬇️</button>
+		<button id="scrollDownBtn" class="scroll-down-btn" title="В конец" style="display:none;">↓</button>
 		
         <!-- Ответ -->
         <div class="reply-preview" id="replyPreview">
