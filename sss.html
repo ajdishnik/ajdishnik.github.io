@@ -4260,10 +4260,15 @@ async function fillImagePreview(wrap, fileId) {
   
     // Во время поиска не грузим превью — чтобы высота сообщений не менялась
   // и scrollIntoView к mark не сбивался.
-  if (searchQuery) {
-    if (ph) ph.textContent = '🖼 (Изображение скрыто. Поиск по фотография не поддерживается!)';
-    return;
-  }
+	if (searchQuery) {
+	  if (ph) {
+		ph.textContent = 'Поиск по фото не поддерживается!';
+		ph.style.fontSize = '10px';
+		ph.style.whiteSpace = 'normal';
+		ph.style.lineHeight = '1.2';
+	  }
+	  return;
+	}
 
   try {
     // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его
