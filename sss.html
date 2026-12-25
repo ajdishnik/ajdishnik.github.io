@@ -3722,9 +3722,13 @@ function renderMessages(opts = {}) {
     } else {
       end = Math.min(total, start + RENDER_WINDOW);
     }
-    if (start >= total) {
+    // Защита от пустого/инвертированного окна и от слишком большого окна
+    if (start >= total || end <= start) {
       start = Math.max(0, total - RENDER_WINDOW);
       end = total;
+    }
+    if (end - start > RENDER_WINDOW * 2) {
+      end = Math.min(total, start + RENDER_WINDOW);
     }
   }
 
@@ -3942,8 +3946,13 @@ function renderMessages(opts = {}) {
     });
   } else if (focusId) {
     const el = box.querySelector(`.msg[data-id="${focusId}"]`);
-    if (el) el.scrollIntoView({ block: 'center' });
-    else box.scrollTop = prevScrollTop;
+    if (el) {
+      suppressScrollLoad = true;
+      el.scrollIntoView({ block: 'center' });
+      setTimeout(() => { suppressScrollLoad = false; }, 250);
+    } else {
+      box.scrollTop = prevScrollTop;
+    }
   } else {
     box.scrollTop = prevScrollTop;
   }
@@ -3951,6 +3960,12 @@ function renderMessages(opts = {}) {
   if (hadFocus && !focusId) {
     chatInput.focus({ preventScroll: true });
     try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
+  }
+
+  // Если активен поиск — переустановить выделение текущего хита
+  // (DOM мог быть перестроен, mark.current потерян)
+  if (searchQuery && searchHits.length > 0 && searchCurrent >= 0) {
+    highlightCurrentHit();
   }
 }
 
@@ -3968,8 +3983,11 @@ function renderMessagesWindow(newStart, newEnd, anchor) {
   const prevScrollTop = box.scrollTop;
   const prevScrollHeight = box.scrollHeight;
 
-  renderWin.start = Math.max(0, newStart);
-  renderWin.end = Math.min(chatMessages.length, newEnd);
+  const total = chatMessages.length;
+  let s = Math.max(0, Math.min(newStart, Math.max(0, total - 1)));
+  let e = Math.min(total, Math.max(s + 1, newEnd));   // end всегда > start
+  renderWin.start = s;
+  renderWin.end = e;
 
   renderMessages({ preserveFocus: true });
 
@@ -3984,9 +4002,11 @@ function renderMessagesWindow(newStart, newEnd, anchor) {
 
 let scrollLoadLock = false;
 let justOpenedChat = false;   // ← НОВОЕ
+let suppressScrollLoad = false;   // ← НОВОЕ: не догружать окно во время программного скролла к хиту
 
 $('chatBox').addEventListener('scroll', () => {
   if (scrollLoadLock) return;
+  if (suppressScrollLoad) return;   // ← НОВОЕ: не догружать во время программного скролла к хиту
   if (!chatMessages || chatMessages.length === 0) return;
 
   // Пропускаем первый scroll после открытия чата
@@ -4819,8 +4839,15 @@ async function runSearch(query) {
   const q = searchQuery.toLowerCase();
   chatMessages.forEach((m, idx) => {
     if (!m.text) return;
-    if (m.text.toLowerCase().includes(q)) {
-      searchHits.push({ msgId: m.id, idx });
+    const low = m.text.toLowerCase();
+    let pos = 0;
+    let markIndex = 0;
+    while (true) {
+      const i = low.indexOf(q, pos);
+      if (i < 0) break;
+      searchHits.push({ msgId: m.id, idx, markIndex });
+      markIndex++;
+      pos = i + q.length;
     }
   });
 
@@ -4832,8 +4859,13 @@ async function runSearch(query) {
 
   searchCurrent = 0;
   updateSearchCounter();
-  renderMessages({ focusId: searchHits[0].msgId });
-  highlightCurrentHit();
+  const first = searchHits[0];
+  const idx = chatMessages.findIndex(m => m.id === first.msgId);
+  if (idx >= 0) {
+    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
+    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
+  }
+  renderMessages({ focusId: first.msgId });
 }
 
 function updateSearchCounter() {
@@ -4849,8 +4881,14 @@ function goSearch(delta) {
   searchCurrent = (searchCurrent + delta + searchHits.length) % searchHits.length;
   updateSearchCounter();
   const hit = searchHits[searchCurrent];
+  // Явно центрируем окно вокруг хита, затем рендерим.
+  // highlightCurrentHit вызовется в конце renderMessages (шаг 4).
+  const idx = chatMessages.findIndex(m => m.id === hit.msgId);
+  if (idx >= 0) {
+    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
+    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
+  }
   renderMessages({ focusId: hit.msgId });
-  highlightCurrentHit();
 }
 
 $('searchNext').onclick = () => goSearch(+1);
@@ -4866,7 +4904,10 @@ function highlightCurrentHit() {
   if (!msgEl) return;
   const marks = msgEl.querySelectorAll('mark.search-hit');
   if (marks.length === 0) return;
-  marks[0].classList.add('current');
+  const mark = marks[hit.markIndex || 0] || marks[0];
+  mark.classList.add('current');
+  // Доскроллить к самой mark, если сообщение в DOM, но mark вне видимой области
+  mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 let searchTimer = null;
