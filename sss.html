@@ -3944,18 +3944,15 @@ function renderMessages(opts = {}) {
       box.scrollTop = box.scrollHeight;
       setTimeout(() => { box.scrollTop = box.scrollHeight; }, 100);
     });
-  } else if (focusId) {
-    const el = box.querySelector(`.msg[data-id="${focusId}"]`);
-    if (el) {
-      suppressScrollLoad = true;
-      el.scrollIntoView({ block: 'center' });
-      setTimeout(() => { suppressScrollLoad = false; }, 250);
+	} else if (focusId) {
+	  // Не скроллим здесь — это сделает highlightCurrentHit по mark.
+	  // Только подавляем догрузку, чтобы scroll-обработчик не вмешался.
+	  suppressScrollLoad = true;
+	  setTimeout(() => { suppressScrollLoad = false; }, 600);
+
     } else {
       box.scrollTop = prevScrollTop;
     }
-  } else {
-    box.scrollTop = prevScrollTop;
-  }
 
   if (hadFocus && !focusId) {
     chatInput.focus({ preventScroll: true });
@@ -4008,6 +4005,9 @@ $('chatBox').addEventListener('scroll', () => {
   if (scrollLoadLock) return;
   if (suppressScrollLoad) return;   // ← НОВОЕ: не догружать во время программного скролла к хиту
   if (!chatMessages || chatMessages.length === 0) return;
+    // При активном поиске не догружать окно автоматически —
+  // это ломает центровку хита. Пользователь может скроллить вручную.
+  if (searchQuery) return;
 
   // Пропускаем первый scroll после открытия чата
   // (он сгенерирован программной прокруткой вниз)
@@ -4100,34 +4100,33 @@ function appendLinkified(container, text) {
   };
 
   parts.forEach(p => {
-    if (p.type === 'link') {
-      const span = document.createElement('span');
+	if (p.type === 'link') {
+	  const span = document.createElement('span');
+	  span.className = 'chat-link-copy';
+	  span.title = 'Нажмите, чтобы скопировать';
 
-      span.className = 'chat-link-copy';
-      span.textContent = p.value;
-      span.title = 'Нажмите, чтобы скопировать';
+	  // Вместо span.textContent = p.value — рисуем с подсветкой
+	  appendTextWithHits(span, p.value);
 
-      span.addEventListener('click', async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+	  span.addEventListener('click', async (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		try {
+		  await navigator.clipboard.writeText(p.value);
+		  span.classList.add('copied');
+		  span.title = 'Скопировано!';
+		  setTimeout(() => {
+			span.classList.remove('copied');
+			span.title = 'Нажмите, чтобы скопировать';
+		  }, 1200);
+		} catch (err) {
+		  console.error('Ошибка копирования:', err);
+		}
+	  });
 
-        try {
-          await navigator.clipboard.writeText(p.value);
-
-          span.classList.add('copied');
-          span.title = 'Скопировано!';
-
-          setTimeout(() => {
-            span.classList.remove('copied');
-            span.title = 'Нажмите, чтобы скопировать';
-          }, 1200);
-
-        } catch (err) {
-          console.error('Ошибка копирования:', err);
-        }
-      });
-
-      container.appendChild(span);
+	  container.appendChild(span);
+	  container.appendChild(document.createTextNode('\n'));
+	  
     } else {
       // ОБЫЧНЫЙ ТЕКСТ — с подсветкой поиска
       appendTextWithHits(container, p.value);
@@ -4136,20 +4135,19 @@ function appendLinkified(container, text) {
 }
 
 function highlightMessage(id) {
-  // если сообщение не в DOM — перерисуем окно вокруг него
   let el = document.querySelector(`.msg[data-id="${id}"]`);
   if (!el) {
     const idx = chatMessages ? chatMessages.findIndex(m => m.id === id) : -1;
     if (idx < 0) return;
-
     renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
     renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
     renderMessages({ focusId: id });
-
     el = document.querySelector(`.msg[data-id="${id}"]`);
     if (!el) return;
   }
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  suppressScrollLoad = true;
+  setTimeout(() => { suppressScrollLoad = false; }, 600);
+  el.scrollIntoView({ behavior: 'auto', block: 'center' });
   el.classList.add('highlight');
   setTimeout(() => el.classList.remove('highlight'), 1000);
 }
@@ -4224,6 +4222,13 @@ async function fillImagePreview(wrap, fileId) {
   const f = meta.files[fileId];
   const ph = wrap.querySelector('.img-placeholder');
   if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
+  
+    // Во время поиска не грузим превью — чтобы высота сообщений не менялась
+  // и scrollIntoView к mark не сбивался.
+  if (searchQuery) {
+    if (ph) ph.textContent = '🖼 (Изображение скрыто. Поиск по фотография не поддерживается!)';
+    return;
+  }
 
   try {
     // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его
@@ -4300,6 +4305,7 @@ async function fillImagePreview(wrap, fileId) {
 }
 
 function maybeStickToBottom() {
+  if (suppressScrollLoad) return;   // идёт программный скролл к хиту — не вмешиваться
   const box = $('chatBox');
   if (!box) return;
   if (box.scrollHeight - box.scrollTop - box.clientHeight < 100) {
@@ -4859,13 +4865,7 @@ async function runSearch(query) {
 
   searchCurrent = 0;
   updateSearchCounter();
-  const first = searchHits[0];
-  const idx = chatMessages.findIndex(m => m.id === first.msgId);
-  if (idx >= 0) {
-    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
-    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
-  }
-  renderMessages({ focusId: first.msgId });
+  renderMessages({ focusId: searchHits[0].msgId });
 }
 
 function updateSearchCounter() {
@@ -4881,13 +4881,6 @@ function goSearch(delta) {
   searchCurrent = (searchCurrent + delta + searchHits.length) % searchHits.length;
   updateSearchCounter();
   const hit = searchHits[searchCurrent];
-  // Явно центрируем окно вокруг хита, затем рендерим.
-  // highlightCurrentHit вызовется в конце renderMessages (шаг 4).
-  const idx = chatMessages.findIndex(m => m.id === hit.msgId);
-  if (idx >= 0) {
-    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
-    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
-  }
   renderMessages({ focusId: hit.msgId });
 }
 
@@ -4895,9 +4888,8 @@ $('searchNext').onclick = () => goSearch(+1);
 $('searchPrev').onclick = () => goSearch(-1);
 
 function highlightCurrentHit() {
-  document.querySelectorAll('.msg .txt mark.search-hit.current').forEach(el => {
-    el.classList.remove('current');
-  });
+  document.querySelectorAll('.msg .txt mark.search-hit.current')
+    .forEach(el => el.classList.remove('current'));
   const hit = searchHits[searchCurrent];
   if (!hit) return;
   const msgEl = document.querySelector(`.msg[data-id="${hit.msgId}"]`);
@@ -4906,8 +4898,26 @@ function highlightCurrentHit() {
   if (marks.length === 0) return;
   const mark = marks[hit.markIndex || 0] || marks[0];
   mark.classList.add('current');
-  // Доскроллить к самой mark, если сообщение в DOM, но mark вне видимой области
-  mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
+
+  // Первый скролл — мгновенный
+  mark.scrollIntoView({ block: 'center' });
+
+  // Одна проверка через 400 мс: если mark уехал — подправить.
+  // Не три, а одна — чтобы не было серии рывков.
+  const box = $('chatBox');
+  const msgId = hit.msgId;
+  setTimeout(() => {
+    if (!searchQuery || searchCurrent < 0) return;
+    const m = document.querySelector(`.msg[data-id="${msgId}"] mark.search-hit.current`);
+    if (!m) return;
+    const r = m.getBoundingClientRect();
+    const br = box.getBoundingClientRect();
+    const center = br.top + br.height / 2;
+    const dist = Math.abs(r.top + r.height / 2 - center);
+    if (dist > br.height * 0.4) {
+      m.scrollIntoView({ block: 'center' });
+    }
+  }, 400);
 }
 
 let searchTimer = null;
