@@ -1716,11 +1716,34 @@ body.wallpaper .menu-btn {
   margin-bottom: 4px;
 }
 
-
-
 .chat-link-copy.copied {
   color: #36c98f;
 }
+
+.scroll-down-btn {
+  position: absolute;
+  right: 16px;
+  bottom: 90px;              /* над полем ввода; подберите под ваш layout */
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: var(--card2, #222);
+  color: var(--text, #fff);
+  font-size: 18px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.6;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.scroll-down-btn:hover { opacity: 1; transform: translateY(-2px); }
+.scroll-down-btn:active { transform: translateY(0); }
+
+#chatView { position: relative; }
 
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
@@ -1888,7 +1911,9 @@ body.wallpaper .menu-btn {
 
         <!-- Сообщения -->
         <div class="chat-box" id="chatBox"></div>
-
+		
+		<button id="scrollDownBtn" class="scroll-down-btn" title="В конец" style="display:none;">⬇️</button>
+		
         <!-- Ответ -->
         <div class="reply-preview" id="replyPreview">
           <span id="replyPreviewText"></span>
@@ -3963,6 +3988,7 @@ function renderMessages(opts = {}) {
   // (DOM мог быть перестроен, mark.current потерян)
   if (searchQuery && searchHits.length > 0 && searchCurrent >= 0) {
     highlightCurrentHit();
+	updateScrollDownBtn();
   }
 }
 
@@ -4133,6 +4159,8 @@ function appendLinkified(container, text) {
     }
   });
 }
+
+
 
 function highlightMessage(id) {
   let el = document.querySelector(`.msg[data-id="${id}"]`);
@@ -6855,6 +6883,27 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
    ЗАПУСК
    ============================================================ */
 init();
+
+const scrollDownBtn = $('scrollDownBtn');
+
+function updateScrollDownBtn() {
+  const box = $('chatBox');
+  if (!box) return;
+  const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 200;
+  scrollDownBtn.style.display = nearBottom ? 'none' : 'flex';
+}
+
+$('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
+
+scrollDownBtn.onclick = () => {
+  if (!chatMessages || chatMessages.length === 0) return;
+  if (renderWin.end >= chatMessages.length) {
+    $('chatBox').scrollTop = $('chatBox').scrollHeight;
+    updateScrollDownBtn();
+  } else {
+    renderMessages({ scrollToBottom: true });
+  }
+};
 
 </script>
 
