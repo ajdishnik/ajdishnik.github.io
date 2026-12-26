@@ -1822,15 +1822,15 @@ body.wallpaper .menu-btn {
 
 
 
-/* ============ Адаптив ============ */
-@media (max-width: 400px) {
-body { padding-top: calc(14px + env(safe-area-inset-top)); }
-h1 { font-size: 21px; }
-.card { padding: 16px; }
-.clock .time { font-size: 15px; }
-.icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
-.clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
-}
+  /* ============ Адаптив ============ */
+  @media (max-width: 400px) {
+    body { padding-top: calc(14px + env(safe-area-inset-top)); }
+    h1 { font-size: 21px; }
+    .card { padding: 16px; }
+    .clock .time { font-size: 15px; }
+    .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
+    .clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -7147,15 +7147,22 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // (но в современных браузерах pointerup всегда есть)
 }
 
+/* ============================================================
+   ЗАПУСК
+   ============================================================ */
+init();
 
 const scrollDownBtn = $('scrollDownBtn');
+
 function updateScrollDownBtn() {
   const box = $('chatBox');
   if (!box) return;
   const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 200;
   scrollDownBtn.style.display = nearBottom ? 'none' : 'flex';
 }
+
 $('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
+
 scrollDownBtn.onclick = () => {
   if (!chatMessages || chatMessages.length === 0) return;
   if (renderWin.end >= chatMessages.length) {
@@ -7165,111 +7172,6 @@ scrollDownBtn.onclick = () => {
     renderMessages({ scrollToBottom: true });
   }
 };
-
-/* ============================================================
-   ФИКС КЛАВИАТУРЫ (только в чате, мгновенно, без дёрганья)
-   ============================================================ */
-
-let kbFixLast = 0;
-
-/** Прижать чат к низу — мгновенно, только если пользователь был внизу */
-function stickChatToBottom() {
-  const chatView = document.getElementById('chatView');
-  if (!chatView || chatView.classList.contains('hidden')) return;
-
-  const now = Date.now();
-  if (now - kbFixLast < 150) return;
-  kbFixLast = now;
-
-  // 1) Сбросить «подвисший» скролл страницы (iOS)
-  if (window.scrollY !== 0 || window.scrollX !== 0) {
-    window.scrollTo(0, 0);
-  }
-
-  // 2) Лента сообщений — вниз, только если были внизу
-  const box = document.getElementById('chatBox');
-  if (box) {
-    const nearBottom =
-      box.scrollTop + box.clientHeight >= box.scrollHeight - 80;
-
-    if (nearBottom) {
-      box.scrollTop = box.scrollHeight;   // мгновенно
-    }
-  }
-
-  // 3) Поле ввода — вернуть в видимую область, если вне экрана
-  const input = document.getElementById('chatInput');
-  if (input) {
-    const r = input.getBoundingClientRect();
-    const vh = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
-    if (r.bottom > vh - 4 || r.top < 0) {
-      input.scrollIntoView({ block: 'nearest', behavior: 'auto' });   // мгновенно
-    }
-  }
-}
-
-/** Запланировать фикс (одна короткая задержка) */
-function scheduleStickChatToBottom(delay = 80) {
-  setTimeout(stickChatToBottom, delay);
-}
-
-// --- Триггеры (только когда чат открыт) ---
-
-// 1) Поле ввода потеряло фокус — клавиатура закрывается
-document.addEventListener('focusout', (e) => {
-  if (e.target && e.target.id === 'chatInput') {
-    scheduleStickChatToBottom(120);
-  }
-}, true);
-
-// 2) visualViewport изменился (Android Chrome)
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', () => {
-    const input = document.getElementById('chatInput');
-    const chatView = document.getElementById('chatView');
-    if (!chatView || chatView.classList.contains('hidden')) return;
-    if (input && document.activeElement !== input) {
-      scheduleStickChatToBottom(60);
-    }
-  });
-}
-
-// 3) Страница вернулась из фона
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    const chatView = document.getElementById('chatView');
-    if (chatView && !chatView.classList.contains('hidden')) {
-      scheduleStickChatToBottom(60);
-    }
-  }
-});
-
-// 4) Поворот экрана
-window.addEventListener('orientationchange', () => {
-  const chatView = document.getElementById('chatView');
-  if (chatView && !chatView.classList.contains('hidden')) {
-    scheduleStickChatToBottom(150);
-  }
-});
-
-// 5) Тап по пустому месту (закрытие клавиатуры)
-document.addEventListener('pointerup', (e) => {
-  const chatView = document.getElementById('chatView');
-  if (!chatView || chatView.classList.contains('hidden')) return;
-
-  const t = e.target;
-  const isField = t.closest('input, textarea, [contenteditable="true"]');
-  const inInputRow = t.closest('.chat-input-row');
-  const onButton = t.closest('button, a, .chat-item, .file-card, .img-preview');
-  if (isField || inInputRow || onButton) return;
-
-  scheduleStickChatToBottom(80);
-}, { passive: true });
-
-/* ============================================================
-   ЗАПУСК
-   ============================================================ */
-init();
 
 </script>
 
