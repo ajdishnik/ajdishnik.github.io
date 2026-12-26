@@ -1822,15 +1822,15 @@ body.wallpaper .menu-btn {
 
 
 
-  /* ============ Адаптив ============ */
-  @media (max-width: 400px) {
-    body { padding-top: calc(14px + env(safe-area-inset-top)); }
-    h1 { font-size: 21px; }
-    .card { padding: 16px; }
-    .clock .time { font-size: 15px; }
-    .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
-    .clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
-  }
+/* ============ Адаптив ============ */
+@media (max-width: 400px) {
+body { padding-top: calc(14px + env(safe-area-inset-top)); }
+h1 { font-size: 21px; }
+.card { padding: 16px; }
+.clock .time { font-size: 15px; }
+.icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
+.clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
+}
 </style>
 </head>
 <body>
@@ -7146,12 +7146,6 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // На случай, если pointer-события не поддерживаются — fallback через click
   // (но в современных браузерах pointerup всегда есть)
 }
-
-/* ============================================================
-   ЗАПУСК
-   ============================================================ */
-init();
-
 const scrollDownBtn = $('scrollDownBtn');
 
 function updateScrollDownBtn() {
@@ -7173,6 +7167,10 @@ scrollDownBtn.onclick = () => {
   }
 };
 
+/* ============================================================
+   ЗАПУСК
+   ============================================================ */
+init();
 </script>
 
 </body>
