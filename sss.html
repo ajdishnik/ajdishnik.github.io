@@ -3852,11 +3852,6 @@ let renderWin = {
 };
 
 function renderMessages(opts = {}) {
-
-if (opts.scrollToBottom) {
-  console.log('[scrollToBottom]', new Error().stack);
-}
-
   const { scrollToBottom = false, focusId = null } = opts;
 
   const box = $('chatBox');
@@ -4115,21 +4110,23 @@ if (opts.scrollToBottom) {
   bottomSpacer.style.height = '0px';
   box.appendChild(bottomSpacer);
 
-	if (scrollToBottom) {
-	  box.scrollTop = box.scrollHeight;
-	  requestAnimationFrame(() => {
-		box.scrollTop = box.scrollHeight;
-	  });
+  if (scrollToBottom) {
+    box.scrollTop = box.scrollHeight;
+    // Повторно прокручиваем после того, как DOM «устаканится»
+    // (картинки/шрифты могут увеличить высоту)
+    requestAnimationFrame(() => {
+      box.scrollTop = box.scrollHeight;
+      setTimeout(() => { box.scrollTop = box.scrollHeight; }, 100);
+    });
 	} else if (focusId) {
+	  // Не скроллим здесь — это сделает highlightCurrentHit по mark.
+	  // Только подавляем догрузку, чтобы scroll-обработчик не вмешался.
 	  suppressScrollLoad = true;
 	  setTimeout(() => { suppressScrollLoad = false; }, 600);
-	} else {
-	  // Не сбрасываем scrollTop, если контент не изменился кардинально
-	  // (например, при закрытии клавиатуры)
-	  if (prevScrollHeight > 0 && box.scrollHeight > 0) {
-		box.scrollTop = prevScrollTop;
-	  }
-	}
+
+    } else {
+      box.scrollTop = prevScrollTop;
+    }
 
   if (hadFocus && !focusId) {
     chatInput.focus({ preventScroll: true });
@@ -4181,18 +4178,14 @@ let suppressScrollLoad = false;   // ← НОВОЕ: не догружать о�
 
 $('chatBox').addEventListener('scroll', () => {
   if (scrollLoadLock) return;
-  if (suppressScrollLoad) return;
+  if (suppressScrollLoad) return;   // ← НОВОЕ: не догружать во время программного скролла к хиту
   if (!chatMessages || chatMessages.length === 0) return;
+    // При активном поиске не догружать окно автоматически —
+  // это ломает центровку хита. Пользователь может скроллить вручную.
   if (searchQuery) return;
 
-  // ФИКС: не догружать окно, если поле ввода потеряло фокус
-  // (blur-scroll при закрытии клавиатуры)
-  if (document.activeElement !== chatInput && !chatInput.matches(':focus')) {
-    // Проверяем, был ли фокус на chatInput до этого
-    // (простая эвристика: если scrollTop не изменился — игнор)
-    // Но это ненадёжно. Лучше — флаг.
-  }
-
+  // Пропускаем первый scroll после открытия чата
+  // (он сгенерирован программной прокруткой вниз)
   if (justOpenedChat) {
     justOpenedChat = false;
     return;
@@ -7154,22 +7147,15 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // (но в современных браузерах pointerup всегда есть)
 }
 
-/* ============================================================
-   ЗАПУСК
-   ============================================================ */
-init();
 
 const scrollDownBtn = $('scrollDownBtn');
-
 function updateScrollDownBtn() {
   const box = $('chatBox');
   if (!box) return;
   const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 200;
   scrollDownBtn.style.display = nearBottom ? 'none' : 'flex';
 }
-
 $('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
-
 scrollDownBtn.onclick = () => {
   if (!chatMessages || chatMessages.length === 0) return;
   if (renderWin.end >= chatMessages.length) {
@@ -7179,6 +7165,108 @@ scrollDownBtn.onclick = () => {
     renderMessages({ scrollToBottom: true });
   }
 };
+
+/* ============================================================
+   ГЛОБАЛЬНЫЙ ФИКС: после закрытия клавиатуры чат прилипает к низу
+   ============================================================ */
+
+/**
+ * Принудительно «прижать» чат к низу экрана.
+ * Вызывается при blur поля ввода и при закрытии клавиатуры.
+ */
+function stickChatToBottom() {
+  // 1. Прокрутить страницу вниз (iOS любит оставлять её «подвисшей»)
+  try { window.scrollTo(0, document.body.scrollHeight); } catch {}
+  try { window.scrollTo(0, 0); } catch {} // на всякий случай — сброс
+
+  // 2. Если чат открыт — прокрутить ленту сообщений вниз
+  const box = document.getElementById('chatBox');
+  if (box) {
+    // Небольшая задержка — дать браузеру пересчитать layout
+    requestAnimationFrame(() => {
+      try { box.scrollTop = box.scrollHeight; } catch {}
+    });
+  }
+
+  // 3. Если открыт чат — прокрутить chatView в видимую область
+  const chatView = document.getElementById('chatView');
+  if (chatView && !chatView.classList.contains('hidden')) {
+    requestAnimationFrame(() => {
+      try { chatView.scrollIntoView({ block: 'end', behavior: 'auto' }); } catch {}
+    });
+  }
+
+  // 4. Если есть поле ввода — прокрутить его в видимую область
+  const input = document.getElementById('chatInput');
+  if (input) {
+    requestAnimationFrame(() => {
+      try { input.scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch {}
+    });
+  }
+}
+
+// --- Триггеры ---
+
+// 1. Когда поле ввода теряет фокус (клавиатура закрывается)
+document.addEventListener('focusout', (e) => {
+  if (e.target && e.target.id === 'chatInput') {
+    // Дать браузеру время закрыть клавиатуру и пересчитать layout
+    setTimeout(stickChatToBottom, 150);
+    setTimeout(stickChatToBottom, 400);
+    setTimeout(stickChatToBottom, 800);
+  }
+}, true);
+
+// 2. Когда меняется visualViewport (iOS иногда шлёт это при закрытии клавиатуры)
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    const input = document.getElementById('chatInput');
+    // Если поле ввода не в фокусе — значит, клавиатура закрылась
+    if (input && document.activeElement !== input) {
+      setTimeout(stickChatToBottom, 100);
+      setTimeout(stickChatToBottom, 400);
+    }
+  });
+}
+
+// 3. Когда страница возвращается в фокус (после сворачивания/разворачивания)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    const input = document.getElementById('chatInput');
+    if (input && document.activeElement !== input) {
+      setTimeout(stickChatToBottom, 150);
+    }
+  }
+});
+
+// 4. При изменении размера окна (поворот экрана и т.п.)
+window.addEventListener('resize', () => {
+  const input = document.getElementById('chatInput');
+  if (input && document.activeElement !== input) {
+    setTimeout(stickChatToBottom, 150);
+  }
+});
+
+// 5. При закрытии клавиатуры по кнопке «назад» на Android
+window.addEventListener('orientationchange', () => {
+  setTimeout(stickChatToBottom, 300);
+});
+
+// 6. На всякий случай — при любом тапе по пустому месту (как у тебя уже есть)
+document.addEventListener('pointerup', (e) => {
+  const t = e.target;
+  const isField = t.closest('input, textarea, [contenteditable="true"]');
+  const inInputRow = t.closest('.chat-input-row');
+  const onButton = t.closest('button, a, .chat-item, .file-card, .img-preview');
+  if (isField || inInputRow || onButton) return;
+  // Через 200 мс после тапа — принудительно прижать чат
+  setTimeout(stickChatToBottom, 200);
+}, { passive: true });
+
+/* ============================================================
+   ЗАПУСК
+   ============================================================ */
+init();
 
 </script>
 
