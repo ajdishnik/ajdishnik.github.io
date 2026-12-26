@@ -1753,6 +1753,36 @@ body.wallpaper .menu-btn {
 
 #chatView { position: relative; }
 
+.settings-item select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background: var(--card2, #222);
+  color: var(--text, #fff);
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+  padding: 6px 28px 6px 10px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%238a87a8' d='M6 8.5L2 4.5h8z'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 10px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.settings-item select:focus {
+  border-color: var(--accent, #00e0a4);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(0,224,164,.12));
+}
+.settings-item select option {
+  background: var(--card, #1a1a22);
+  color: var(--text, #fff);
+}
+
+
+
   /* ============ Адаптив ============ */
   @media (max-width: 400px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); }
@@ -2021,6 +2051,21 @@ body.wallpaper .menu-btn {
 
         </div>
       </div>
+	  
+	  <div class="settings-item">
+  <label for="autolockSelect">🔒 Автоблокировка</label>
+  <select id="autolockSelect">
+    <option value="0">Выключено</option>
+    <option value="1">1 минута</option>
+	<option value="2">2 минуты</option>
+	<option value="3">3 минута</option>
+    <option value="5">5 минут</option>
+    <option value="10">10 минут</option>
+    <option value="30">30 минут</option>
+    <option value="60">1 час</option>
+	<option value="120">2 часа</option>
+  </select>
+</div>
 
       <!-- Вкладки импорта и экспорта -->
       <div class="tabs tabs-sort" style="margin-top:16px">
@@ -5485,6 +5530,7 @@ async function init() {
     renderScreen('setup');
   } else {
     renderScreen('login');
+	initAutolock();
     updateAttemptsHint();
   }
 }
@@ -5604,6 +5650,7 @@ $('loginBtn').onclick = async () => {
     renderSecrets();
     renderChatList();
     $('tabChats').click();
+	resetAutolockTimer();
   } catch {
     const attempts = getAttempts() + 1;
     setAttempts(attempts);
@@ -5626,7 +5673,65 @@ $('loginPass').addEventListener('keydown', e => {
 /* ============================================================
    БЛОКИРОВКА / СТИРАНИЕ
    ============================================================ */
-$('lockBtn').onclick = () => {
+$('lockBtn').onclick = lockNow;
+
+/* ============================================================
+   ЗАЩИТА ПРИ УХОДЕ
+   ============================================================ */
+window.addEventListener('pagehide', () => {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    persistMeta().catch(() => {});
+  }
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
+
+  masterKey = null;
+  meta = null;
+  chatMessages = null;
+  msgIndex.clear();
+  expandedMsgIds.clear(); 
+});
+
+/* ============================================================
+   АВТОБЛОКИРОВКА
+   ============================================================ */
+const LS_AUTOLOCK = 'vault_autolock';
+let autolockTimer = null;
+
+/** Прочитать интервал из localStorage (в минутах). 0 = выключено. */
+function getAutolockMinutes() {
+  const v = parseInt(localStorage.getItem(LS_AUTOLOCK) || '0', 10);
+  return isNaN(v) ? 0 : v;
+}
+
+/** Сбросить таймер автоблокировки. Вызывается на любое действие пользователя. */
+function resetAutolockTimer() {
+  if (autolockTimer) {
+    clearTimeout(autolockTimer);
+    autolockTimer = null;
+  }
+
+  const minutes = getAutolockMinutes();
+  if (minutes <= 0) return;          // выключено
+  if (!masterKey) return;            // не залогинен — не нужно
+
+  autolockTimer = setTimeout(() => {
+    // Блокируем — тот же код, что у кнопки lockBtn
+    if (typeof $('lockBtn').onclick === 'function') {
+      $('lockBtn').onclick();
+    } else {
+      // fallback: если lockBtn.onclick не функция — вызвать вручную
+      lockNow();
+    }
+  }, minutes * 60 * 1000);
+}
+
+/** Явная блокировка (используется и кнопкой, и таймером). */
+function lockNow() {
   activeChunksStore = 'chunks';
   abortAllTasks();
   clearFileCache();
@@ -5653,34 +5758,39 @@ $('lockBtn').onclick = () => {
 
   renderScreen('login');
   updateAttemptsHint();
-};
 
-$('wipeBtn').onclick = async () => {
-  if (confirm('Стереть ВСЁ хранилище (секреты, чаты, файлы) безвозвратно?')) {
-    await wipeAll();
+  // Сбросить таймер — при следующем входе он запустится заново
+  if (autolockTimer) {
+    clearTimeout(autolockTimer);
+    autolockTimer = null;
   }
-};
+}
 
-/* ============================================================
-   ЗАЩИТА ПРИ УХОДЕ
-   ============================================================ */
-window.addEventListener('pagehide', () => {
-  if (persistTimer) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
-    persistMeta().catch(() => {});
+/** Инициализация: повесить слушатели активности и выставить select. */
+function initAutolock() {
+  const select = $('autolockSelect');
+  if (select) {
+    select.value = String(getAutolockMinutes());
+    select.onchange = () => {
+      localStorage.setItem(LS_AUTOLOCK, select.value);
+      resetAutolockTimer();
+    };
   }
-  abortAllTasks();
-  clearFileCache();
-  clearFileKeyCache();
-  chunkCacheClear();
 
-  masterKey = null;
-  meta = null;
-  chatMessages = null;
-  msgIndex.clear();
-  expandedMsgIds.clear(); 
-});
+  // Любое действие пользователя — сброс таймера.
+  // Используем pointerdown (покрывает мышь и тач), keydown (клавиатура), wheel (скролл).
+  const activity = () => {
+    if (!masterKey) return;   // не залогинен — не сбрасываем
+    resetAutolockTimer();
+  };
+  document.addEventListener('pointerdown', activity, { passive: true });
+  document.addEventListener('keydown', activity, { passive: true });
+  document.addEventListener('wheel', activity, { passive: true });
+  document.addEventListener('touchstart', activity, { passive: true });
+
+  // При входе (после логина) — запустить таймер
+  // Это можно сделать в loginBtn.onclick после успешного входа
+}
 
 /* ============================================================
    ЭКСПОРТ v3 — потоковый контейнер
