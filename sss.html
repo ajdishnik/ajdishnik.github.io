@@ -1820,27 +1820,7 @@ body.wallpaper .menu-btn {
   font-variant-numeric: tabular-nums;
 }
 
-/* ============ ФИКС КЛАВИАТУРЫ ============ */
-#chatView {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
 
-/* Убираем жёсткую 62vh — высоту теперь задаёт JS (или fallback ниже) */
-.chat-box {
-  height: auto;
-  flex: 1 1 auto;
-  min-height: 240px;
-  max-height: none;
-}
-
-/* Fallback, если JS ещё не отработал / visualViewport недоступен */
-@supports (height: 100dvh) {
-  .chat-box {
-    max-height: calc(100dvh - 220px);
-  }
-}
 
 /* ============ Адаптив ============ */
 @media (max-width: 400px) {
@@ -5658,7 +5638,6 @@ async function init() {
     renderScreen('login');
 	initAutolock();
 	initChatsPerPage();
-	initViewportFix();   // ← добавить
     updateAttemptsHint();
   }
 }
@@ -7193,106 +7172,6 @@ scrollDownBtn.onclick = () => {
     renderMessages({ scrollToBottom: true });
   }
 };
-
-/* ============================================================
-   ФИКС КЛАВИАТУРЫ: чат прилипает к низу, не висит в воздухе
-   ============================================================ */
-function initViewportFix() {
-  const vv = window.visualViewport;
-  const $box = () => $('chatBox');
-  const $view = () => $('chatView');
-
-  const apply = () => {
-    const cv = $view();
-    const b = $box();
-    if (!cv || !b) return;
-
-    // Если чат не открыт — сбрасываем inline-высоту
-    if (cv.classList.contains('hidden')) {
-      b.style.height = '';
-      return;
-    }
-
-    // Если нет visualViewport (старые браузеры) — fallback на window.innerHeight
-    const viewportH = vv ? vv.height : window.innerHeight;
-
-    // Высота всего, что НЕ должно растягиваться
-    const header   = cv.querySelector('.chat-header');
-    const pinBar   = cv.querySelector('#pinBar:not(.hidden)');
-    const pinSheet = cv.querySelector('#pinSheet:not(.hidden)');
-    const searchBar= cv.querySelector('#searchBar:not(.hidden)');
-    const replyPrev= cv.querySelector('#replyPreview');
-    const inputRow = cv.querySelector('.chat-input-row');
-    const scrollBtn= cv.querySelector('#scrollDownBtn');
-
-    const h =
-      (header?.offsetHeight   || 0) +
-      (pinBar?.offsetHeight   || 0) +
-      (pinSheet?.offsetHeight || 0) +
-      (searchBar?.offsetHeight|| 0) +
-      (inputRow?.offsetHeight || 0) +
-      (replyPrev && replyPrev.style.display !== 'none' ? replyPrev.offsetHeight : 0) +
-      16; // отступы/зазоры
-
-    const available = viewportH - h;
-    if (available > 120) {
-      b.style.height = available + 'px';
-    }
-
-    // Кнопка «в конец» — позиционируется относительно chatView, не chatBox,
-    // но её bottom привязан к низу chatView. Пересчёт не нужен.
-  };
-
-  // Слушаем visualViewport — именно он меняется при клавиатуре на iOS/Android
-  if (vv) {
-    vv.addEventListener('resize', apply);
-    vv.addEventListener('scroll', apply);
-  }
-  window.addEventListener('resize', apply);
-  window.addEventListener('orientationchange', () => setTimeout(apply, 250));
-
-  // Фокус/блюр на поле ввода — клавиатура появляется/исчезает с задержкой
-  document.addEventListener('focusin', (e) => {
-    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 350);
-  });
-  document.addEventListener('focusout', (e) => {
-    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 350);
-  });
-
-  // При открытии чата и при возврате к списку
-  const _openChat = window.openChat;
-  if (typeof _openChat === 'function') {
-    window.openChat = async function(...args) {
-      const r = await _openChat.apply(this, args);
-      setTimeout(apply, 60);
-      return r;
-    };
-  }
-  const _backToList = window.backToList;
-  if (typeof _backToList === 'function') {
-    window.backToList = function(...args) {
-      const r = _backToList.apply(this, args);
-      const b = $box();
-      if (b) b.style.height = '';
-      return r;
-    };
-  }
-
-  // При переключении вкладок (чаты → секреты и т.п.)
-  document.addEventListener('click', (e) => {
-    const t = e.target.closest('#tabChats, #tabSecrets, #tabSettings, #backToList');
-    if (t) setTimeout(apply, 60);
-  }, true);
-
-  // При показе/скрытии pinBar, searchBar, replyPreview — они меняют высоту
-  const mo = new MutationObserver(() => apply());
-  const cv = $view();
-  if (cv) {
-    mo.observe(cv, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
-  }
-
-  apply();
-}
 
 </script>
 
