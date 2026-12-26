@@ -1753,15 +1753,104 @@ body.wallpaper .menu-btn {
 
 #chatView { position: relative; }
 
-  /* ============ Адаптив ============ */
-  @media (max-width: 400px) {
-    body { padding-top: calc(14px + env(safe-area-inset-top)); }
-    h1 { font-size: 21px; }
-    .card { padding: 16px; }
-    .clock .time { font-size: 15px; }
-    .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
-    .clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
+.settings-item select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background: var(--card2, #222);
+  color: var(--text, #fff);
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+  padding: 6px 28px 6px 10px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%238a87a8' d='M6 8.5L2 4.5h8z'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 10px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.settings-item select:focus {
+  border-color: var(--accent, #00e0a4);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(0,224,164,.12));
+}
+.settings-item select option {
+  background: var(--card, #1a1a22);
+  color: var(--text, #fff);
+}
+
+.chat-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 6px 0;
+}
+.chat-pager .pager-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--card2, #222);
+  color: var(--text, #fff);
+  border: 1px solid var(--border, #333);
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background .2s, border-color .2s, opacity .15s;
+}
+.chat-pager .pager-btn:hover:not(:disabled) {
+  background: var(--card2-hover, #2a2a35);
+  border-color: var(--border-focus, #444);
+  filter: none;
+}
+.chat-pager .pager-btn:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.chat-pager .pager-info {
+  font-size: 13px;
+  color: var(--dim, #8a87a8);
+  min-width: 60px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============ ФИКС КЛАВИАТУРЫ ============ */
+#chatView {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Убираем жёсткую 62vh — высоту теперь задаёт JS (или fallback ниже) */
+.chat-box {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 240px;
+  max-height: none;
+}
+
+/* Fallback, если JS ещё не отработал / visualViewport недоступен */
+@supports (height: 100dvh) {
+  .chat-box {
+    max-height: calc(100dvh - 220px);
   }
+}
+
+/* ============ Адаптив ============ */
+@media (max-width: 400px) {
+body { padding-top: calc(14px + env(safe-area-inset-top)); }
+h1 { font-size: 21px; }
+.card { padding: 16px; }
+.clock .time { font-size: 15px; }
+.icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
+.clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
+}
 </style>
 </head>
 <body>
@@ -2021,6 +2110,32 @@ body.wallpaper .menu-btn {
 
         </div>
       </div>
+	  
+	  <div class="settings-item">
+	  <label for="autolockSelect">🔒 Автоблокировка</label>
+	  <select id="autolockSelect">
+		<option value="0">Выключено</option>
+		<option value="1">1 минута</option>
+		<option value="2">2 минуты</option>
+		<option value="3">3 минуты</option>
+		<option value="5">5 минут</option>
+		<option value="10">10 минут</option>
+		<option value="30">30 минут</option>
+		<option value="60">1 час</option>
+		<option value="120">2 часа</option>
+	  </select>
+	</div>
+
+<div class="settings-item">
+  <label for="chatsPerPageSelect">📄 Чатов на странице</label>
+  <select id="chatsPerPageSelect">
+    <option value="5">5</option>
+    <option value="10">10</option>
+    <option value="20">20</option>
+    <option value="50">50</option>
+    <option value="100">100</option>
+  </select>
+</div>
 
       <!-- Вкладки импорта и экспорта -->
       <div class="tabs tabs-sort" style="margin-top:16px">
@@ -2167,6 +2282,7 @@ const expandedMsgIds = new Set();     // id сообщений, развёрну
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
+let sortDir = 'desc';   // 'asc' | 'desc'
 let pinSheetOpen = false;
 let activeChunksStore = 'chunks';     // 'chunks' | 'chunks_new' — активный store для чанков сообщений
 
@@ -3227,7 +3343,9 @@ const $ = (id) => document.getElementById(id);
 function renderScreen(name) {
   ['setup', 'login', 'main'].forEach(s => $(s).classList.add('hidden'));
   $(name).classList.remove('hidden');
-
+  if (name === 'main') {
+    chatsPage = 1;   // ← сброс страницы при входе в main
+  }
   ['newSecret', 'loginPass', 'setupPass', 'setupPass2', 'setupWipe', 'setupWipe2',
    'exportPass', 'exportPass2', 'importZipPass', 'importMasterPass', 'importFile'
   ].forEach(id => { const el = $(id); if (el) el.value = ''; });
@@ -3436,10 +3554,17 @@ function formatMsgTime(date) {
    ============================================================ */
 function sortedChats() {
   const arr = [...meta.chats];
+  const dir = sortDir === 'asc' ? 1 : -1;
+
   arr.sort((a, b) => {
+    // Закреплённые — всегда сверху (независимо от направления)
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    if (sortMode === 'name') return a.title.localeCompare(b.title, 'ru');
-    return (b.updatedAt || 0) - (a.updatedAt || 0);
+
+    if (sortMode === 'name') {
+      return a.title.localeCompare(b.title, 'ru') * dir;
+    }
+    // По дате
+    return ((a.updatedAt || 0) - (b.updatedAt || 0)) * dir;
   });
   return arr;
 }
@@ -3467,7 +3592,18 @@ function renderChatList() {
     return;
   }
 
-  chats.forEach(c => {
+  const perPage = getChatsPerPage();
+  const totalPages = Math.max(1, Math.ceil(chats.length / perPage));
+
+  // Корректируем текущую страницу, если она вышла за пределы
+  if (chatsPage > totalPages) chatsPage = totalPages;
+  if (chatsPage < 1) chatsPage = 1;
+
+  const start = (chatsPage - 1) * perPage;
+  const end = Math.min(start + perPage, chats.length);
+  const pageChats = chats.slice(start, end);
+
+  pageChats.forEach(c => {
     const el = document.createElement('div');
     el.className = 'chat-item' + (c.pinned ? ' pinned' : '');
     el.dataset.id = c.id;
@@ -3516,6 +3652,31 @@ function renderChatList() {
 
     list.appendChild(el);
   });
+
+  // --- Пагинация (если страниц > 1) ---
+  if (totalPages > 1) {
+    const pager = document.createElement('div');
+    pager.className = 'chat-pager';
+
+    const prev = document.createElement('button');
+    prev.className = 'pager-btn';
+    prev.textContent = '‹';
+    prev.disabled = chatsPage === 1;
+    prev.onclick = () => { chatsPage--; renderChatList(); };
+
+    const info = document.createElement('span');
+    info.className = 'pager-info';
+    info.textContent = `${chatsPage} / ${totalPages}`;
+
+    const next = document.createElement('button');
+    next.className = 'pager-btn';
+    next.textContent = '›';
+    next.disabled = chatsPage === totalPages;
+    next.onclick = () => { chatsPage++; renderChatList(); };
+
+    pager.append(prev, info, next);
+    list.appendChild(pager);
+  }
 }
 
 function openChatMenu(e, chat) {
@@ -5220,19 +5381,29 @@ $('tabSettings').onclick = () => {
 /* ============================================================
    СОРТИРОВКА
    ============================================================ */
-$('sortDate').onclick = () => {
-  sortMode = 'date';
-  $('sortDate').classList.add('active');
-  $('sortName').classList.remove('active');
-  renderChatList();
-};
+function setSortMode(mode) {
+  if (sortMode === mode) {
+    // Повторное нажатие на тот же режим — переключаем направление
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    // Новый режим — сбрасываем направление на 'desc' (или 'asc' — как хотите)
+    sortMode = mode;
+    sortDir = 'desc';
+  }
 
-$('sortName').onclick = () => {
-  sortMode = 'name';
-  $('sortName').classList.add('active');
-  $('sortDate').classList.remove('active');
+  $('sortDate').classList.toggle('active', sortMode === 'date');
+  $('sortName').classList.toggle('active', sortMode === 'name');
+
+  // Обновить подписи кнопок (стрелка направления)
+  $('sortDate').textContent = '📅 Дата ' + (sortMode === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '');
+  $('sortName').textContent = '🔤 Имя ' + (sortMode === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '');
+
+  chatsPage = 1;   // сброс на первую страницу при смене сортировки
   renderChatList();
-};
+}
+
+$('sortDate').onclick = () => setSortMode('date');
+$('sortName').onclick = () => setSortMode('name');
 
 /* ============================================================
    НАЗАД
@@ -5485,6 +5656,9 @@ async function init() {
     renderScreen('setup');
   } else {
     renderScreen('login');
+	initAutolock();
+	initChatsPerPage();
+	initViewportFix();   // ← добавить
     updateAttemptsHint();
   }
 }
@@ -5604,6 +5778,7 @@ $('loginBtn').onclick = async () => {
     renderSecrets();
     renderChatList();
     $('tabChats').click();
+	resetAutolockTimer();
   } catch {
     const attempts = getAttempts() + 1;
     setAttempts(attempts);
@@ -5626,7 +5801,85 @@ $('loginPass').addEventListener('keydown', e => {
 /* ============================================================
    БЛОКИРОВКА / СТИРАНИЕ
    ============================================================ */
-$('lockBtn').onclick = () => {
+$('lockBtn').onclick = lockNow;
+
+/* ============================================================
+   ЗАЩИТА ПРИ УХОДЕ
+   ============================================================ */
+window.addEventListener('pagehide', () => {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    persistMeta().catch(() => {});
+  }
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
+
+  masterKey = null;
+  meta = null;
+  chatMessages = null;
+  msgIndex.clear();
+  expandedMsgIds.clear(); 
+});
+
+/* ============================================================
+   АВТОБЛОКИРОВКА
+   ============================================================ */
+const LS_AUTOLOCK = 'vault_autolock';
+let autolockTimer = null;
+
+/** Прочитать интервал из localStorage (в минутах). 0 = выключено. */
+function getAutolockMinutes() {
+  const v = parseInt(localStorage.getItem(LS_AUTOLOCK) || '0', 10);
+  return isNaN(v) ? 0 : v;
+}
+
+/** Сбросить таймер автоблокировки. Вызывается на любое действие пользователя. */
+function resetAutolockTimer() {
+  if (autolockTimer) {
+    clearTimeout(autolockTimer);
+    autolockTimer = null;
+  }
+
+  const minutes = getAutolockMinutes();
+  if (minutes <= 0) return;          // выключено
+  if (!masterKey) return;            // не залогинен — не нужно
+
+  autolockTimer = setTimeout(() => {
+    // Блокируем — тот же код, что у кнопки lockBtn
+    if (typeof $('lockBtn').onclick === 'function') {
+      $('lockBtn').onclick();
+    } else {
+      // fallback: если lockBtn.onclick не функция — вызвать вручную
+      lockNow();
+    }
+  }, minutes * 60 * 1000);
+}
+
+/* ============================================================
+   ПАГИНАЦИЯ ЧАТОВ
+   ============================================================ */
+const LS_CHATS_PER_PAGE = 'vault_chats_per_page';
+let chatsPage = 1;   // текущая страница (1-based)
+
+function getChatsPerPage() {
+  const v = parseInt(localStorage.getItem(LS_CHATS_PER_PAGE) || '10', 10);
+  return (isNaN(v) || v < 1) ? 10 : v;
+}
+
+function setChatsPerPage(v) {
+  v = parseInt(v, 10);
+  if (isNaN(v) || v < 1) v = 10;
+  if (v > 1000) v = 1000;
+  localStorage.setItem(LS_CHATS_PER_PAGE, String(v));
+  chatsPage = 1;           // сбросить на первую страницу
+  renderChatList();
+}
+
+/** Явная блокировка (используется и кнопкой, и таймером). */
+function lockNow() {
   activeChunksStore = 'chunks';
   abortAllTasks();
   clearFileCache();
@@ -5651,36 +5904,53 @@ $('lockBtn').onclick = () => {
   hideReplyPreview();
   hideCtxMenu();
 
+  // ← НОВОЕ: вернуть вкладки и кнопки (как в backToList)
+  $('mainTabs').classList.remove('hidden');
+  $('lockBtn').classList.remove('hidden');
+  $('wipeBtn').classList.remove('hidden');
+
   renderScreen('login');
   updateAttemptsHint();
-};
-
-$('wipeBtn').onclick = async () => {
-  if (confirm('Стереть ВСЁ хранилище (секреты, чаты, файлы) безвозвратно?')) {
-    await wipeAll();
+// Сбросить таймер — при следующем входе он запустится заново
+  if (autolockTimer) {
+    clearTimeout(autolockTimer);
+    autolockTimer = null;
   }
-};
+}
 
-/* ============================================================
-   ЗАЩИТА ПРИ УХОДЕ
-   ============================================================ */
-window.addEventListener('pagehide', () => {
-  if (persistTimer) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
-    persistMeta().catch(() => {});
+/** Инициализация: повесить слушатели активности и выставить select. */
+function initAutolock() {
+  const select = $('autolockSelect');
+  if (select) {
+    select.value = String(getAutolockMinutes());
+    select.onchange = () => {
+      localStorage.setItem(LS_AUTOLOCK, select.value);
+      resetAutolockTimer();
+    };
   }
-  abortAllTasks();
-  clearFileCache();
-  clearFileKeyCache();
-  chunkCacheClear();
 
-  masterKey = null;
-  meta = null;
-  chatMessages = null;
-  msgIndex.clear();
-  expandedMsgIds.clear(); 
-});
+  // Любое действие пользователя — сброс таймера.
+  // Используем pointerdown (покрывает мышь и тач), keydown (клавиатура), wheel (скролл).
+  const activity = () => {
+    if (!masterKey) return;   // не залогинен — не сбрасываем
+    resetAutolockTimer();
+  };
+  document.addEventListener('pointerdown', activity, { passive: true });
+  document.addEventListener('keydown', activity, { passive: true });
+  document.addEventListener('wheel', activity, { passive: true });
+  document.addEventListener('touchstart', activity, { passive: true });
+
+  // При входе (после логина) — запустить таймер
+  // Это можно сделать в loginBtn.onclick после успешного входа
+}
+
+function initChatsPerPage() {
+  const select = $('chatsPerPageSelect');
+  if (select) {
+    select.value = String(getChatsPerPage());
+    select.onchange = () => setChatsPerPage(select.value);
+  }
+}
 
 /* ============================================================
    ЭКСПОРТ v3 — потоковый контейнер
@@ -6898,8 +7168,6 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // (но в современных браузерах pointerup всегда есть)
 }
 
-
-
 /* ============================================================
    ЗАПУСК
    ============================================================ */
@@ -6925,6 +7193,106 @@ scrollDownBtn.onclick = () => {
     renderMessages({ scrollToBottom: true });
   }
 };
+
+/* ============================================================
+   ФИКС КЛАВИАТУРЫ: чат прилипает к низу, не висит в воздухе
+   ============================================================ */
+function initViewportFix() {
+  const vv = window.visualViewport;
+  const $box = () => $('chatBox');
+  const $view = () => $('chatView');
+
+  const apply = () => {
+    const cv = $view();
+    const b = $box();
+    if (!cv || !b) return;
+
+    // Если чат не открыт — сбрасываем inline-высоту
+    if (cv.classList.contains('hidden')) {
+      b.style.height = '';
+      return;
+    }
+
+    // Если нет visualViewport (старые браузеры) — fallback на window.innerHeight
+    const viewportH = vv ? vv.height : window.innerHeight;
+
+    // Высота всего, что НЕ должно растягиваться
+    const header   = cv.querySelector('.chat-header');
+    const pinBar   = cv.querySelector('#pinBar:not(.hidden)');
+    const pinSheet = cv.querySelector('#pinSheet:not(.hidden)');
+    const searchBar= cv.querySelector('#searchBar:not(.hidden)');
+    const replyPrev= cv.querySelector('#replyPreview');
+    const inputRow = cv.querySelector('.chat-input-row');
+    const scrollBtn= cv.querySelector('#scrollDownBtn');
+
+    const h =
+      (header?.offsetHeight   || 0) +
+      (pinBar?.offsetHeight   || 0) +
+      (pinSheet?.offsetHeight || 0) +
+      (searchBar?.offsetHeight|| 0) +
+      (inputRow?.offsetHeight || 0) +
+      (replyPrev && replyPrev.style.display !== 'none' ? replyPrev.offsetHeight : 0) +
+      16; // отступы/зазоры
+
+    const available = viewportH - h;
+    if (available > 120) {
+      b.style.height = available + 'px';
+    }
+
+    // Кнопка «в конец» — позиционируется относительно chatView, не chatBox,
+    // но её bottom привязан к низу chatView. Пересчёт не нужен.
+  };
+
+  // Слушаем visualViewport — именно он меняется при клавиатуре на iOS/Android
+  if (vv) {
+    vv.addEventListener('resize', apply);
+    vv.addEventListener('scroll', apply);
+  }
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', () => setTimeout(apply, 250));
+
+  // Фокус/блюр на поле ввода — клавиатура появляется/исчезает с задержкой
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 350);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 350);
+  });
+
+  // При открытии чата и при возврате к списку
+  const _openChat = window.openChat;
+  if (typeof _openChat === 'function') {
+    window.openChat = async function(...args) {
+      const r = await _openChat.apply(this, args);
+      setTimeout(apply, 60);
+      return r;
+    };
+  }
+  const _backToList = window.backToList;
+  if (typeof _backToList === 'function') {
+    window.backToList = function(...args) {
+      const r = _backToList.apply(this, args);
+      const b = $box();
+      if (b) b.style.height = '';
+      return r;
+    };
+  }
+
+  // При переключении вкладок (чаты → секреты и т.п.)
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('#tabChats, #tabSecrets, #tabSettings, #backToList');
+    if (t) setTimeout(apply, 60);
+  }, true);
+
+  // При показе/скрытии pinBar, searchBar, replyPreview — они меняют высоту
+  const mo = new MutationObserver(() => apply());
+  const cv = $view();
+  if (cv) {
+    mo.observe(cv, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+  }
+
+  apply();
+}
 
 </script>
 
