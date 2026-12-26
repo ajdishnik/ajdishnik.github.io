@@ -1781,6 +1781,45 @@ body.wallpaper .menu-btn {
   color: var(--text, #fff);
 }
 
+.chat-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 6px 0;
+}
+.chat-pager .pager-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--card2, #222);
+  color: var(--text, #fff);
+  border: 1px solid var(--border, #333);
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background .2s, border-color .2s, opacity .15s;
+}
+.chat-pager .pager-btn:hover:not(:disabled) {
+  background: var(--card2-hover, #2a2a35);
+  border-color: var(--border-focus, #444);
+  filter: none;
+}
+.chat-pager .pager-btn:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.chat-pager .pager-info {
+  font-size: 13px;
+  color: var(--dim, #8a87a8);
+  min-width: 60px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 
 
   /* ============ Адаптив ============ */
@@ -2053,17 +2092,28 @@ body.wallpaper .menu-btn {
       </div>
 	  
 	  <div class="settings-item">
-  <label for="autolockSelect">🔒 Автоблокировка</label>
-  <select id="autolockSelect">
-    <option value="0">Выключено</option>
-    <option value="1">1 минута</option>
-	<option value="2">2 минуты</option>
-	<option value="3">3 минуты</option>
-    <option value="5">5 минут</option>
-    <option value="10">10 минут</option>
-    <option value="30">30 минут</option>
-    <option value="60">1 час</option>
-	<option value="120">2 часа</option>
+	  <label for="autolockSelect">🔒 Автоблокировка</label>
+	  <select id="autolockSelect">
+		<option value="0">Выключено</option>
+		<option value="1">1 минута</option>
+		<option value="2">2 минуты</option>
+		<option value="3">3 минуты</option>
+		<option value="5">5 минут</option>
+		<option value="10">10 минут</option>
+		<option value="30">30 минут</option>
+		<option value="60">1 час</option>
+		<option value="120">2 часа</option>
+	  </select>
+	</div>
+
+<div class="settings-item">
+  <label for="chatsPerPageSelect">📄 Чатов на странице</label>
+  <select id="chatsPerPageSelect">
+    <option value="5">5</option>
+    <option value="10">10</option>
+    <option value="20">20</option>
+    <option value="50">50</option>
+    <option value="100">100</option>
   </select>
 </div>
 
@@ -2212,6 +2262,7 @@ const expandedMsgIds = new Set();     // id сообщений, развёрну
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
+let sortDir = 'desc';   // 'asc' | 'desc'
 let pinSheetOpen = false;
 let activeChunksStore = 'chunks';     // 'chunks' | 'chunks_new' — активный store для чанков сообщений
 
@@ -3272,7 +3323,9 @@ const $ = (id) => document.getElementById(id);
 function renderScreen(name) {
   ['setup', 'login', 'main'].forEach(s => $(s).classList.add('hidden'));
   $(name).classList.remove('hidden');
-
+  if (name === 'main') {
+    chatsPage = 1;   // ← сброс страницы при входе в main
+  }
   ['newSecret', 'loginPass', 'setupPass', 'setupPass2', 'setupWipe', 'setupWipe2',
    'exportPass', 'exportPass2', 'importZipPass', 'importMasterPass', 'importFile'
   ].forEach(id => { const el = $(id); if (el) el.value = ''; });
@@ -3481,10 +3534,17 @@ function formatMsgTime(date) {
    ============================================================ */
 function sortedChats() {
   const arr = [...meta.chats];
+  const dir = sortDir === 'asc' ? 1 : -1;
+
   arr.sort((a, b) => {
+    // Закреплённые — всегда сверху (независимо от направления)
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    if (sortMode === 'name') return a.title.localeCompare(b.title, 'ru');
-    return (b.updatedAt || 0) - (a.updatedAt || 0);
+
+    if (sortMode === 'name') {
+      return a.title.localeCompare(b.title, 'ru') * dir;
+    }
+    // По дате
+    return ((a.updatedAt || 0) - (b.updatedAt || 0)) * dir;
   });
   return arr;
 }
@@ -3512,7 +3572,18 @@ function renderChatList() {
     return;
   }
 
-  chats.forEach(c => {
+  const perPage = getChatsPerPage();
+  const totalPages = Math.max(1, Math.ceil(chats.length / perPage));
+
+  // Корректируем текущую страницу, если она вышла за пределы
+  if (chatsPage > totalPages) chatsPage = totalPages;
+  if (chatsPage < 1) chatsPage = 1;
+
+  const start = (chatsPage - 1) * perPage;
+  const end = Math.min(start + perPage, chats.length);
+  const pageChats = chats.slice(start, end);
+
+  pageChats.forEach(c => {
     const el = document.createElement('div');
     el.className = 'chat-item' + (c.pinned ? ' pinned' : '');
     el.dataset.id = c.id;
@@ -3561,6 +3632,31 @@ function renderChatList() {
 
     list.appendChild(el);
   });
+
+  // --- Пагинация (если страниц > 1) ---
+  if (totalPages > 1) {
+    const pager = document.createElement('div');
+    pager.className = 'chat-pager';
+
+    const prev = document.createElement('button');
+    prev.className = 'pager-btn';
+    prev.textContent = '‹';
+    prev.disabled = chatsPage === 1;
+    prev.onclick = () => { chatsPage--; renderChatList(); };
+
+    const info = document.createElement('span');
+    info.className = 'pager-info';
+    info.textContent = `${chatsPage} / ${totalPages}`;
+
+    const next = document.createElement('button');
+    next.className = 'pager-btn';
+    next.textContent = '›';
+    next.disabled = chatsPage === totalPages;
+    next.onclick = () => { chatsPage++; renderChatList(); };
+
+    pager.append(prev, info, next);
+    list.appendChild(pager);
+  }
 }
 
 function openChatMenu(e, chat) {
@@ -5265,19 +5361,29 @@ $('tabSettings').onclick = () => {
 /* ============================================================
    СОРТИРОВКА
    ============================================================ */
-$('sortDate').onclick = () => {
-  sortMode = 'date';
-  $('sortDate').classList.add('active');
-  $('sortName').classList.remove('active');
-  renderChatList();
-};
+function setSortMode(mode) {
+  if (sortMode === mode) {
+    // Повторное нажатие на тот же режим — переключаем направление
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    // Новый режим — сбрасываем направление на 'desc' (или 'asc' — как хотите)
+    sortMode = mode;
+    sortDir = 'desc';
+  }
 
-$('sortName').onclick = () => {
-  sortMode = 'name';
-  $('sortName').classList.add('active');
-  $('sortDate').classList.remove('active');
+  $('sortDate').classList.toggle('active', sortMode === 'date');
+  $('sortName').classList.toggle('active', sortMode === 'name');
+
+  // Обновить подписи кнопок (стрелка направления)
+  $('sortDate').textContent = '📅 Дата ' + (sortMode === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '');
+  $('sortName').textContent = '🔤 Имя ' + (sortMode === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '');
+
+  chatsPage = 1;   // сброс на первую страницу при смене сортировки
   renderChatList();
-};
+}
+
+$('sortDate').onclick = () => setSortMode('date');
+$('sortName').onclick = () => setSortMode('name');
 
 /* ============================================================
    НАЗАД
@@ -5531,6 +5637,7 @@ async function init() {
   } else {
     renderScreen('login');
 	initAutolock();
+	initChatsPerPage();
     updateAttemptsHint();
   }
 }
@@ -5730,6 +5837,26 @@ function resetAutolockTimer() {
   }, minutes * 60 * 1000);
 }
 
+/* ============================================================
+   ПАГИНАЦИЯ ЧАТОВ
+   ============================================================ */
+const LS_CHATS_PER_PAGE = 'vault_chats_per_page';
+let chatsPage = 1;   // текущая страница (1-based)
+
+function getChatsPerPage() {
+  const v = parseInt(localStorage.getItem(LS_CHATS_PER_PAGE) || '10', 10);
+  return (isNaN(v) || v < 1) ? 10 : v;
+}
+
+function setChatsPerPage(v) {
+  v = parseInt(v, 10);
+  if (isNaN(v) || v < 1) v = 10;
+  if (v > 1000) v = 1000;
+  localStorage.setItem(LS_CHATS_PER_PAGE, String(v));
+  chatsPage = 1;           // сбросить на первую страницу
+  renderChatList();
+}
+
 /** Явная блокировка (используется и кнопкой, и таймером). */
 function lockNow() {
   activeChunksStore = 'chunks';
@@ -5756,10 +5883,14 @@ function lockNow() {
   hideReplyPreview();
   hideCtxMenu();
 
+  // ← НОВОЕ: вернуть вкладки и кнопки (как в backToList)
+  $('mainTabs').classList.remove('hidden');
+  $('lockBtn').classList.remove('hidden');
+  $('wipeBtn').classList.remove('hidden');
+
   renderScreen('login');
   updateAttemptsHint();
-
-  // Сбросить таймер — при следующем входе он запустится заново
+// Сбросить таймер — при следующем входе он запустится заново
   if (autolockTimer) {
     clearTimeout(autolockTimer);
     autolockTimer = null;
@@ -5790,6 +5921,14 @@ function initAutolock() {
 
   // При входе (после логина) — запустить таймер
   // Это можно сделать в loginBtn.onclick после успешного входа
+}
+
+function initChatsPerPage() {
+  const select = $('chatsPerPageSelect');
+  if (select) {
+    select.value = String(getChatsPerPage());
+    select.onchange = () => setChatsPerPage(select.value);
+  }
 }
 
 /* ============================================================
