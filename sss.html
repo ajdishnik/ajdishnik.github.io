@@ -4216,6 +4216,32 @@ $('chatBox').addEventListener('scroll', () => {
 }, { passive: true });
 
 /* ============================================================
+   VISUAL VIEWPORT — фикс «зависания» при закрытии клавиатуры
+   ============================================================ */
+if (window.visualViewport) {
+  let vvTimer = null;
+
+  const onViewportResize = () => {
+    clearTimeout(vvTimer);
+    vvTimer = setTimeout(() => {
+      const box = $('chatBox');
+      if (!box) return;
+
+      // Если были у низа (в пределах 100px) — прокрутить вниз после изменения viewport
+      const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+      if (nearBottom) {
+        box.scrollTop = box.scrollHeight;
+      }
+
+      // Пересчитать кнопку «вниз»
+      if (typeof updateScrollDownBtn === 'function') updateScrollDownBtn();
+    }, 50);
+  };
+
+  window.visualViewport.addEventListener('resize', onViewportResize);
+  window.visualViewport.addEventListener('scroll', onViewportResize);
+}
+/* ============================================================
    РЕДАКТИРОВАНИЕ / ССЫЛКИ / ПОДСВЕТКА
    ============================================================ */
 async function editMessage(idx) {
@@ -4894,6 +4920,16 @@ function autoResizeChat() {
   chatInput.style.overflowY = chatInput.scrollHeight > max ? 'auto' : 'hidden';
 }
 chatInput.addEventListener('input', autoResizeChat);
+
+chatInput.addEventListener('focusout', () => {
+  // Небольшая задержка — дать браузеру пересчитать viewport
+  setTimeout(() => {
+    const box = $('chatBox');
+    if (!box) return;
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }, 150);
+});
 
 async function sendChat() {
   const text = chatInput.value.trim();
