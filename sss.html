@@ -1820,23 +1820,36 @@ body.wallpaper .menu-btn {
   font-variant-numeric: tabular-nums;
 }
 
+/* Фикс: чат не должен висеть в воздухе при закрытии клавиатуры */
+#chatView {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 
+.chat-box {
+  /* заменяем 62vh на динамическую высоту через visualViewport (JS ниже) */
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 240px;
+  max-height: none;
+}
 
-  /* ============ Адаптив ============ */
-  @media (max-width: 400px) {
-    body { padding-top: calc(14px + env(safe-area-inset-top)); }
-    h1 { font-size: 21px; }
-    .card { padding: 16px; }
-    .clock .time { font-size: 15px; }
-    .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
-    .clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
-  }
-  
-/* Исправление высоты чата при мобильной клавиатуре */
-@media (max-width: 768px) {
+/* На случай, если JS ещё не отработал — fallback на dvh */
+@supports (height: 100dvh) {
   .chat-box {
-    height: 62vh;
+    max-height: calc(100dvh - 260px);
   }
+}
+
+/* ============ Адаптив ============ */
+@media (max-width: 400px) {
+body { padding-top: calc(14px + env(safe-area-inset-top)); }
+h1 { font-size: 21px; }
+.card { padding: 16px; }
+.clock .time { font-size: 15px; }
+.icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
+.clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
 }
 </style>
 </head>
@@ -5644,6 +5657,7 @@ async function init() {
   } else {
     renderScreen('login');
 	initAutolock();
+	initViewportFix();
 	initChatsPerPage();
     updateAttemptsHint();
   }
@@ -7160,7 +7174,6 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
 init();
 
 const scrollDownBtn = $('scrollDownBtn');
-
 function updateScrollDownBtn() {
   const box = $('chatBox');
   if (!box) return;
@@ -7179,6 +7192,74 @@ scrollDownBtn.onclick = () => {
     renderMessages({ scrollToBottom: true });
   }
 };
+
+/* ============================================================
+   ФИКС КЛАВИАТУРЫ: пересчёт высоты чата при изменении visualViewport
+   ============================================================ */
+function initViewportFix() {
+  const vv = window.visualViewport;
+  const box = () => $('chatBox');
+  const chatView = () => $('chatView');
+
+  const apply = () => {
+    const cv = chatView();
+    const b = box();
+    if (!cv || !b) return;
+
+    // Если чат открыт — растягиваем его на доступную высоту
+    if (!cv.classList.contains('hidden') && vv) {
+      // visualViewport.height — реальная видимая высота (без клавиатуры/с клавиатурой)
+      // Отнимаем высоту шапки чата + строки ввода + отступы
+      const headerH = cv.querySelector('.chat-header')?.offsetHeight || 0;
+      const inputH = cv.querySelector('.chat-input-row')?.offsetHeight || 0;
+      const pinBarH = cv.querySelector('#pinBar:not(.hidden)')?.offsetHeight || 0;
+      const extra = 24; // отступы body
+
+      const available = vv.height - headerH - inputH - pinBarH - extra;
+      if (available > 120) {
+        b.style.height = available + 'px';
+      }
+    } else {
+      b.style.height = '';
+    }
+  };
+
+  if (vv) {
+    vv.addEventListener('resize', apply);
+    vv.addEventListener('scroll', apply);
+  }
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', () => setTimeout(apply, 200));
+
+  // Пересчёт при открытии/закрытии чата
+  const _openChat = window.openChat;
+  if (typeof _openChat === 'function') {
+    window.openChat = async function(...args) {
+      const r = await _openChat.apply(this, args);
+      setTimeout(apply, 50);
+      return r;
+    };
+  }
+  const _backToList = window.backToList;
+  if (typeof _backToList === 'function') {
+    window.backToList = function(...args) {
+      const r = _backToList.apply(this, args);
+      const b = box();
+      if (b) b.style.height = '';
+      return r;
+    };
+  }
+
+  // Также при фокусе/блюре на поле ввода
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 300);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target && e.target.id === 'chatInput') setTimeout(apply, 300);
+  });
+
+  apply();
+}
 
 </script>
 
