@@ -65,6 +65,7 @@
     min-height: 100%;
     transition: background-color .4s ease;
     scroll-behavior: smooth;
+
   }
 
   body {
@@ -484,6 +485,19 @@
   .chat-item .ci-pin { font-size: 12px; color: var(--accent); flex-shrink: 0; }
 
   /* ============ Экран чата ============ */
+	body.chat-open {
+	  overflow: hidden;
+	}
+
+  .chat-header,
+	.search-bar,
+	.pin-bar,
+	.pin-sheet,
+	.reply-preview,
+	.chat-input-row {
+	  flex-shrink: 0;
+	}
+  
   .chat-header {
     display: flex;
     align-items: center;
@@ -604,21 +618,18 @@
   .pin-sheet .pin-row .pr-unpin:hover { color: var(--danger); filter: none; }
 
   /* ============ Сообщения ============ */
-  .chat-box {
-    height: 62vh;
-    min-height: 240px;
-    overflow-y: auto;
-	overflow-x: visible;
-    padding: 0 2px 4px;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    scroll-behavior: smooth;
-    margin-top: 4px;
-  }
+	.chat-box {
+	  flex: 1 1 auto;
+	  min-height: 0;
+	  overflow-y: auto;
+	  overflow-x: visible;
+	  padding: 0 2px 4px;
+	  display: flex;
+	  flex-direction: column;
+	  gap: 12px;
+	  margin-top: 4px;
+	  /* height: 62vh — УБРАТЬ */
+	}
   .chat-box::-webkit-scrollbar { width: 8px; }
   .chat-box::-webkit-scrollbar-track { background: transparent; }
   .chat-box::-webkit-scrollbar-thumb {
@@ -1751,7 +1762,17 @@ body.wallpaper .menu-btn {
 }
 
 
-
+#chatView {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+           calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  overflow: hidden;
+}
 
 .settings-item select {
   appearance: none;
@@ -3746,7 +3767,9 @@ async function openChat(chatId) {
   $('mainTabs').classList.add('hidden');
   $('lockBtn').classList.add('hidden');
   $('wipeBtn').classList.add('hidden');
-
+  
+  document.body.classList.add('chat-open');
+  
   renderPinBar();
   justOpenedChat = true;
   renderMessages({ scrollToBottom: true });
@@ -3762,7 +3785,7 @@ function backToList() {
 
   $('chatView').classList.add('hidden');
   $('chatsListView').classList.remove('hidden');
-
+  document.body.classList.remove('chat-open');
   showFab(true);
   document.querySelector('.topbar').classList.remove('hidden');
   $('mainTabs').classList.remove('hidden');
@@ -5882,7 +5905,7 @@ function lockNow() {
   $('chatBox').innerHTML = '';
   hideReplyPreview();
   hideCtxMenu();
-
+  document.body.classList.remove('chat-open');
   // ← НОВОЕ: вернуть вкладки и кнопки (как в backToList)
   $('mainTabs').classList.remove('hidden');
   $('lockBtn').classList.remove('hidden');
