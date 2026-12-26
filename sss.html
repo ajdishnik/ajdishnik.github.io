@@ -608,6 +608,7 @@
     height: 62vh;
     min-height: 240px;
     overflow-y: auto;
+	overflow-x: visible;
     padding: 0 2px 4px;
     background: transparent;
     border: none;
@@ -6162,7 +6163,7 @@ function attachSwipeToReply(el, msgId) {
   let active = false, decided = false, isHorizontal = false;
 
   const THRESHOLD = 60;
-  const MAX_SHIFT = 80;
+  const MAX_SHIFT = 80;   // ← вернули ограничитель
 
   const onDown = (e) => {
     if (e.target.closest('a, button, .file-card, .img-preview, .reply-quote')) return;
@@ -6199,7 +6200,7 @@ function attachSwipeToReply(el, msgId) {
       return;
     }
 
-    curX = Math.max(dx, -MAX_SHIFT);
+    curX = Math.max(dx, -MAX_SHIFT);   // ← ограничитель вернули
     el.style.transform = `translateX(${curX}px)`;
   };
 
@@ -6782,6 +6783,14 @@ function expandAllInChat() {
   renderMessages();
 }
 
+function collapseAllInChat() {
+  if (!chatMessages) return;
+  chatMessages.forEach(m => {
+    expandedMsgIds.delete(m.id);
+  });
+  renderMessages();
+}
+
 async function loadThumbIntoCell(cell, fileId) {
   const f = meta.files[fileId];
   if (!f) { console.warn('thumb: no meta', fileId); return; }
@@ -6888,8 +6897,6 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // На случай, если pointer-события не поддерживаются — fallback через click
   // (но в современных браузерах pointerup всегда есть)
 }
-
-
 
 /* ============================================================
    ЗАПУСК
