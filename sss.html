@@ -74,6 +74,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: transparent;
     color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
     transition: color .3s ease;
     -webkit-font-smoothing: antialiased;
     position: relative;
@@ -606,7 +608,6 @@
     height: 62vh;
     min-height: 240px;
     overflow-y: auto;
-	overflow-x: visible;
     padding: 0 2px 4px;
     background: transparent;
     border: none;
@@ -1715,120 +1716,21 @@ body.wallpaper .menu-btn {
   margin-bottom: 4px;
 }
 
+
+
 .chat-link-copy.copied {
   color: #36c98f;
 }
 
-.scroll-down-btn {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 90px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  background: var(--card2, #222);
-  color: var(--text, #fff);
-  font-size: 18px;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.4;
-  transition: opacity 0.15s, transform 0.15s;
-}
-.scroll-down-btn:hover {
-  opacity: 1;
-  transform: translateX(-50%) translateY(-2px);
-}
-.scroll-down-btn:active {
-  transform: translateX(-50%) translateY(0);
-}
-
-
-#chatView { position: relative; }
-
-.settings-item select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--card2, #222);
-  color: var(--text, #fff);
-  border: 1px solid var(--border, #333);
-  border-radius: 8px;
-  padding: 6px 28px 6px 10px;
-  font-size: 14px;
-  font-family: inherit;
-  cursor: pointer;
-  outline: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%238a87a8' d='M6 8.5L2 4.5h8z'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 10px;
-  transition: border-color .2s, box-shadow .2s;
-}
-.settings-item select:focus {
-  border-color: var(--accent, #00e0a4);
-  box-shadow: 0 0 0 3px var(--accent-soft, rgba(0,224,164,.12));
-}
-.settings-item select option {
-  background: var(--card, #1a1a22);
-  color: var(--text, #fff);
-}
-
-.chat-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 6px 0;
-}
-.chat-pager .pager-btn {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  margin: 0;
-  border-radius: 50%;
-  background: var(--card2, #222);
-  color: var(--text, #fff);
-  border: 1px solid var(--border, #333);
-  font-size: 16px;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background .2s, border-color .2s, opacity .15s;
-}
-.chat-pager .pager-btn:hover:not(:disabled) {
-  background: var(--card2-hover, #2a2a35);
-  border-color: var(--border-focus, #444);
-  filter: none;
-}
-.chat-pager .pager-btn:disabled {
-  opacity: .35;
-  cursor: default;
-}
-.chat-pager .pager-info {
-  font-size: 13px;
-  color: var(--dim, #8a87a8);
-  min-width: 60px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-
-
-/* ============ Адаптив ============ */
-@media (max-width: 400px) {
-body { padding-top: calc(14px + env(safe-area-inset-top)); }
-h1 { font-size: 21px; }
-.card { padding: 16px; }
-.clock .time { font-size: 15px; }
-.icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
-.clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
-}
+  /* ============ Адаптив ============ */
+  @media (max-width: 400px) {
+    body { padding-top: calc(14px + env(safe-area-inset-top)); }
+    h1 { font-size: 21px; }
+    .card { padding: 16px; }
+    .clock .time { font-size: 15px; }
+    .icon-btn { width: 36px; height: 36px; font-size: 16px; border-radius: 12px; }
+    .clock { height: 36px; border-radius: 12px; padding: 5px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -1986,9 +1888,7 @@ h1 { font-size: 21px; }
 
         <!-- Сообщения -->
         <div class="chat-box" id="chatBox"></div>
-		
-		<button id="scrollDownBtn" class="scroll-down-btn" title="В конец" style="display:none;">↓</button>
-		
+
         <!-- Ответ -->
         <div class="reply-preview" id="replyPreview">
           <span id="replyPreviewText"></span>
@@ -2088,32 +1988,6 @@ h1 { font-size: 21px; }
 
         </div>
       </div>
-	  
-	  <div class="settings-item">
-	  <label for="autolockSelect">🔒 Автоблокировка</label>
-	  <select id="autolockSelect">
-		<option value="0">Выключено</option>
-		<option value="1">1 минута</option>
-		<option value="2">2 минуты</option>
-		<option value="3">3 минуты</option>
-		<option value="5">5 минут</option>
-		<option value="10">10 минут</option>
-		<option value="30">30 минут</option>
-		<option value="60">1 час</option>
-		<option value="120">2 часа</option>
-	  </select>
-	</div>
-
-<div class="settings-item">
-  <label for="chatsPerPageSelect">📄 Чатов на странице</label>
-  <select id="chatsPerPageSelect">
-    <option value="5">5</option>
-    <option value="10">10</option>
-    <option value="20">20</option>
-    <option value="50">50</option>
-    <option value="100">100</option>
-  </select>
-</div>
 
       <!-- Вкладки импорта и экспорта -->
       <div class="tabs tabs-sort" style="margin-top:16px">
@@ -2260,7 +2134,6 @@ const expandedMsgIds = new Set();     // id сообщений, развёрну
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
-let sortDir = 'desc';   // 'asc' | 'desc'
 let pinSheetOpen = false;
 let activeChunksStore = 'chunks';     // 'chunks' | 'chunks_new' — активный store для чанков сообщений
 
@@ -3321,9 +3194,7 @@ const $ = (id) => document.getElementById(id);
 function renderScreen(name) {
   ['setup', 'login', 'main'].forEach(s => $(s).classList.add('hidden'));
   $(name).classList.remove('hidden');
-  if (name === 'main') {
-    chatsPage = 1;   // ← сброс страницы при входе в main
-  }
+
   ['newSecret', 'loginPass', 'setupPass', 'setupPass2', 'setupWipe', 'setupWipe2',
    'exportPass', 'exportPass2', 'importZipPass', 'importMasterPass', 'importFile'
   ].forEach(id => { const el = $(id); if (el) el.value = ''; });
@@ -3532,17 +3403,10 @@ function formatMsgTime(date) {
    ============================================================ */
 function sortedChats() {
   const arr = [...meta.chats];
-  const dir = sortDir === 'asc' ? 1 : -1;
-
   arr.sort((a, b) => {
-    // Закреплённые — всегда сверху (независимо от направления)
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-
-    if (sortMode === 'name') {
-      return a.title.localeCompare(b.title, 'ru') * dir;
-    }
-    // По дате
-    return ((a.updatedAt || 0) - (b.updatedAt || 0)) * dir;
+    if (sortMode === 'name') return a.title.localeCompare(b.title, 'ru');
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
   });
   return arr;
 }
@@ -3570,18 +3434,7 @@ function renderChatList() {
     return;
   }
 
-  const perPage = getChatsPerPage();
-  const totalPages = Math.max(1, Math.ceil(chats.length / perPage));
-
-  // Корректируем текущую страницу, если она вышла за пределы
-  if (chatsPage > totalPages) chatsPage = totalPages;
-  if (chatsPage < 1) chatsPage = 1;
-
-  const start = (chatsPage - 1) * perPage;
-  const end = Math.min(start + perPage, chats.length);
-  const pageChats = chats.slice(start, end);
-
-  pageChats.forEach(c => {
+  chats.forEach(c => {
     const el = document.createElement('div');
     el.className = 'chat-item' + (c.pinned ? ' pinned' : '');
     el.dataset.id = c.id;
@@ -3630,31 +3483,6 @@ function renderChatList() {
 
     list.appendChild(el);
   });
-
-  // --- Пагинация (если страниц > 1) ---
-  if (totalPages > 1) {
-    const pager = document.createElement('div');
-    pager.className = 'chat-pager';
-
-    const prev = document.createElement('button');
-    prev.className = 'pager-btn';
-    prev.textContent = '‹';
-    prev.disabled = chatsPage === 1;
-    prev.onclick = () => { chatsPage--; renderChatList(); };
-
-    const info = document.createElement('span');
-    info.className = 'pager-info';
-    info.textContent = `${chatsPage} / ${totalPages}`;
-
-    const next = document.createElement('button');
-    next.className = 'pager-btn';
-    next.textContent = '›';
-    next.disabled = chatsPage === totalPages;
-    next.onclick = () => { chatsPage++; renderChatList(); };
-
-    pager.append(prev, info, next);
-    list.appendChild(pager);
-  }
 }
 
 function openChatMenu(e, chat) {
@@ -3894,13 +3722,9 @@ function renderMessages(opts = {}) {
     } else {
       end = Math.min(total, start + RENDER_WINDOW);
     }
-    // Защита от пустого/инвертированного окна и от слишком большого окна
-    if (start >= total || end <= start) {
+    if (start >= total) {
       start = Math.max(0, total - RENDER_WINDOW);
       end = total;
-    }
-    if (end - start > RENDER_WINDOW * 2) {
-      end = Math.min(total, start + RENDER_WINDOW);
     }
   }
 
@@ -4116,26 +3940,17 @@ function renderMessages(opts = {}) {
       box.scrollTop = box.scrollHeight;
       setTimeout(() => { box.scrollTop = box.scrollHeight; }, 100);
     });
-	} else if (focusId) {
-	  // Не скроллим здесь — это сделает highlightCurrentHit по mark.
-	  // Только подавляем догрузку, чтобы scroll-обработчик не вмешался.
-	  suppressScrollLoad = true;
-	  setTimeout(() => { suppressScrollLoad = false; }, 600);
-
-    } else {
-      box.scrollTop = prevScrollTop;
-    }
+  } else if (focusId) {
+    const el = box.querySelector(`.msg[data-id="${focusId}"]`);
+    if (el) el.scrollIntoView({ block: 'center' });
+    else box.scrollTop = prevScrollTop;
+  } else {
+    box.scrollTop = prevScrollTop;
+  }
 
   if (hadFocus && !focusId) {
     chatInput.focus({ preventScroll: true });
     try { chatInput.setSelectionRange(selStart, selEnd); } catch {}
-  }
-
-  // Если активен поиск — переустановить выделение текущего хита
-  // (DOM мог быть перестроен, mark.current потерян)
-  if (searchQuery && searchHits.length > 0 && searchCurrent >= 0) {
-    highlightCurrentHit();
-	updateScrollDownBtn();
   }
 }
 
@@ -4153,11 +3968,8 @@ function renderMessagesWindow(newStart, newEnd, anchor) {
   const prevScrollTop = box.scrollTop;
   const prevScrollHeight = box.scrollHeight;
 
-  const total = chatMessages.length;
-  let s = Math.max(0, Math.min(newStart, Math.max(0, total - 1)));
-  let e = Math.min(total, Math.max(s + 1, newEnd));   // end всегда > start
-  renderWin.start = s;
-  renderWin.end = e;
+  renderWin.start = Math.max(0, newStart);
+  renderWin.end = Math.min(chatMessages.length, newEnd);
 
   renderMessages({ preserveFocus: true });
 
@@ -4172,15 +3984,10 @@ function renderMessagesWindow(newStart, newEnd, anchor) {
 
 let scrollLoadLock = false;
 let justOpenedChat = false;   // ← НОВОЕ
-let suppressScrollLoad = false;   // ← НОВОЕ: не догружать окно во время программного скролла к хиту
 
 $('chatBox').addEventListener('scroll', () => {
   if (scrollLoadLock) return;
-  if (suppressScrollLoad) return;   // ← НОВОЕ: не догружать во время программного скролла к хиту
   if (!chatMessages || chatMessages.length === 0) return;
-    // При активном поиске не догружать окно автоматически —
-  // это ломает центровку хита. Пользователь может скроллить вручную.
-  if (searchQuery) return;
 
   // Пропускаем первый scroll после открытия чата
   // (он сгенерирован программной прокруткой вниз)
@@ -4273,33 +4080,34 @@ function appendLinkified(container, text) {
   };
 
   parts.forEach(p => {
-	if (p.type === 'link') {
-	  const span = document.createElement('span');
-	  span.className = 'chat-link-copy';
-	  span.title = 'Нажмите, чтобы скопировать';
+    if (p.type === 'link') {
+      const span = document.createElement('span');
 
-	  // Вместо span.textContent = p.value — рисуем с подсветкой
-	  appendTextWithHits(span, p.value);
+      span.className = 'chat-link-copy';
+      span.textContent = p.value;
+      span.title = 'Нажмите, чтобы скопировать';
 
-	  span.addEventListener('click', async (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		try {
-		  await navigator.clipboard.writeText(p.value);
-		  span.classList.add('copied');
-		  span.title = 'Скопировано!';
-		  setTimeout(() => {
-			span.classList.remove('copied');
-			span.title = 'Нажмите, чтобы скопировать';
-		  }, 1200);
-		} catch (err) {
-		  console.error('Ошибка копирования:', err);
-		}
-	  });
+      span.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
 
-	  container.appendChild(span);
-	  container.appendChild(document.createTextNode('\n'));
-	  
+        try {
+          await navigator.clipboard.writeText(p.value);
+
+          span.classList.add('copied');
+          span.title = 'Скопировано!';
+
+          setTimeout(() => {
+            span.classList.remove('copied');
+            span.title = 'Нажмите, чтобы скопировать';
+          }, 1200);
+
+        } catch (err) {
+          console.error('Ошибка копирования:', err);
+        }
+      });
+
+      container.appendChild(span);
     } else {
       // ОБЫЧНЫЙ ТЕКСТ — с подсветкой поиска
       appendTextWithHits(container, p.value);
@@ -4307,22 +4115,21 @@ function appendLinkified(container, text) {
   });
 }
 
-
-
 function highlightMessage(id) {
+  // если сообщение не в DOM — перерисуем окно вокруг него
   let el = document.querySelector(`.msg[data-id="${id}"]`);
   if (!el) {
     const idx = chatMessages ? chatMessages.findIndex(m => m.id === id) : -1;
     if (idx < 0) return;
+
     renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
     renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
     renderMessages({ focusId: id });
+
     el = document.querySelector(`.msg[data-id="${id}"]`);
     if (!el) return;
   }
-  suppressScrollLoad = true;
-  setTimeout(() => { suppressScrollLoad = false; }, 600);
-  el.scrollIntoView({ behavior: 'auto', block: 'center' });
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   el.classList.add('highlight');
   setTimeout(() => el.classList.remove('highlight'), 1000);
 }
@@ -4397,18 +4204,6 @@ async function fillImagePreview(wrap, fileId) {
   const f = meta.files[fileId];
   const ph = wrap.querySelector('.img-placeholder');
   if (!f) { if (ph) ph.textContent = '⚠️ файл не найден'; return; }
-  
-    // Во время поиска не грузим превью — чтобы высота сообщений не менялась
-  // и scrollIntoView к mark не сбивался.
-	if (searchQuery) {
-	  if (ph) {
-		ph.textContent = 'Поиск по фото не поддерживается!';
-		ph.style.fontSize = '10px';
-		ph.style.whiteSpace = 'normal';
-		ph.style.lineHeight = '1.2';
-	  }
-	  return;
-	}
 
   try {
     // 1) если в LRU уже есть ПОЛНЫЙ файл — используем его
@@ -4485,7 +4280,6 @@ async function fillImagePreview(wrap, fileId) {
 }
 
 function maybeStickToBottom() {
-  if (suppressScrollLoad) return;   // идёт программный скролл к хиту — не вмешиваться
   const box = $('chatBox');
   if (!box) return;
   if (box.scrollHeight - box.scrollTop - box.clientHeight < 100) {
@@ -5025,15 +4819,8 @@ async function runSearch(query) {
   const q = searchQuery.toLowerCase();
   chatMessages.forEach((m, idx) => {
     if (!m.text) return;
-    const low = m.text.toLowerCase();
-    let pos = 0;
-    let markIndex = 0;
-    while (true) {
-      const i = low.indexOf(q, pos);
-      if (i < 0) break;
-      searchHits.push({ msgId: m.id, idx, markIndex });
-      markIndex++;
-      pos = i + q.length;
+    if (m.text.toLowerCase().includes(q)) {
+      searchHits.push({ msgId: m.id, idx });
     }
   });
 
@@ -5046,6 +4833,7 @@ async function runSearch(query) {
   searchCurrent = 0;
   updateSearchCounter();
   renderMessages({ focusId: searchHits[0].msgId });
+  highlightCurrentHit();
 }
 
 function updateSearchCounter() {
@@ -5062,42 +4850,23 @@ function goSearch(delta) {
   updateSearchCounter();
   const hit = searchHits[searchCurrent];
   renderMessages({ focusId: hit.msgId });
+  highlightCurrentHit();
 }
 
 $('searchNext').onclick = () => goSearch(+1);
 $('searchPrev').onclick = () => goSearch(-1);
 
 function highlightCurrentHit() {
-  document.querySelectorAll('.msg .txt mark.search-hit.current')
-    .forEach(el => el.classList.remove('current'));
+  document.querySelectorAll('.msg .txt mark.search-hit.current').forEach(el => {
+    el.classList.remove('current');
+  });
   const hit = searchHits[searchCurrent];
   if (!hit) return;
   const msgEl = document.querySelector(`.msg[data-id="${hit.msgId}"]`);
   if (!msgEl) return;
   const marks = msgEl.querySelectorAll('mark.search-hit');
   if (marks.length === 0) return;
-  const mark = marks[hit.markIndex || 0] || marks[0];
-  mark.classList.add('current');
-
-  // Первый скролл — мгновенный
-  mark.scrollIntoView({ block: 'center' });
-
-  // Одна проверка через 400 мс: если mark уехал — подправить.
-  // Не три, а одна — чтобы не было серии рывков.
-  const box = $('chatBox');
-  const msgId = hit.msgId;
-  setTimeout(() => {
-    if (!searchQuery || searchCurrent < 0) return;
-    const m = document.querySelector(`.msg[data-id="${msgId}"] mark.search-hit.current`);
-    if (!m) return;
-    const r = m.getBoundingClientRect();
-    const br = box.getBoundingClientRect();
-    const center = br.top + br.height / 2;
-    const dist = Math.abs(r.top + r.height / 2 - center);
-    if (dist > br.height * 0.4) {
-      m.scrollIntoView({ block: 'center' });
-    }
-  }, 400);
+  marks[0].classList.add('current');
 }
 
 let searchTimer = null;
@@ -5359,29 +5128,19 @@ $('tabSettings').onclick = () => {
 /* ============================================================
    СОРТИРОВКА
    ============================================================ */
-function setSortMode(mode) {
-  if (sortMode === mode) {
-    // Повторное нажатие на тот же режим — переключаем направление
-    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-  } else {
-    // Новый режим — сбрасываем направление на 'desc' (или 'asc' — как хотите)
-    sortMode = mode;
-    sortDir = 'desc';
-  }
-
-  $('sortDate').classList.toggle('active', sortMode === 'date');
-  $('sortName').classList.toggle('active', sortMode === 'name');
-
-  // Обновить подписи кнопок (стрелка направления)
-  $('sortDate').textContent = '📅 Дата ' + (sortMode === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '');
-  $('sortName').textContent = '🔤 Имя ' + (sortMode === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '');
-
-  chatsPage = 1;   // сброс на первую страницу при смене сортировки
+$('sortDate').onclick = () => {
+  sortMode = 'date';
+  $('sortDate').classList.add('active');
+  $('sortName').classList.remove('active');
   renderChatList();
-}
+};
 
-$('sortDate').onclick = () => setSortMode('date');
-$('sortName').onclick = () => setSortMode('name');
+$('sortName').onclick = () => {
+  sortMode = 'name';
+  $('sortName').classList.add('active');
+  $('sortDate').classList.remove('active');
+  renderChatList();
+};
 
 /* ============================================================
    НАЗАД
@@ -5634,8 +5393,6 @@ async function init() {
     renderScreen('setup');
   } else {
     renderScreen('login');
-	initAutolock();
-	initChatsPerPage();
     updateAttemptsHint();
   }
 }
@@ -5755,7 +5512,6 @@ $('loginBtn').onclick = async () => {
     renderSecrets();
     renderChatList();
     $('tabChats').click();
-	resetAutolockTimer();
   } catch {
     const attempts = getAttempts() + 1;
     setAttempts(attempts);
@@ -5778,85 +5534,7 @@ $('loginPass').addEventListener('keydown', e => {
 /* ============================================================
    БЛОКИРОВКА / СТИРАНИЕ
    ============================================================ */
-$('lockBtn').onclick = lockNow;
-
-/* ============================================================
-   ЗАЩИТА ПРИ УХОДЕ
-   ============================================================ */
-window.addEventListener('pagehide', () => {
-  if (persistTimer) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
-    persistMeta().catch(() => {});
-  }
-  abortAllTasks();
-  clearFileCache();
-  clearFileKeyCache();
-  chunkCacheClear();
-
-  masterKey = null;
-  meta = null;
-  chatMessages = null;
-  msgIndex.clear();
-  expandedMsgIds.clear(); 
-});
-
-/* ============================================================
-   АВТОБЛОКИРОВКА
-   ============================================================ */
-const LS_AUTOLOCK = 'vault_autolock';
-let autolockTimer = null;
-
-/** Прочитать интервал из localStorage (в минутах). 0 = выключено. */
-function getAutolockMinutes() {
-  const v = parseInt(localStorage.getItem(LS_AUTOLOCK) || '0', 10);
-  return isNaN(v) ? 0 : v;
-}
-
-/** Сбросить таймер автоблокировки. Вызывается на любое действие пользователя. */
-function resetAutolockTimer() {
-  if (autolockTimer) {
-    clearTimeout(autolockTimer);
-    autolockTimer = null;
-  }
-
-  const minutes = getAutolockMinutes();
-  if (minutes <= 0) return;          // выключено
-  if (!masterKey) return;            // не залогинен — не нужно
-
-  autolockTimer = setTimeout(() => {
-    // Блокируем — тот же код, что у кнопки lockBtn
-    if (typeof $('lockBtn').onclick === 'function') {
-      $('lockBtn').onclick();
-    } else {
-      // fallback: если lockBtn.onclick не функция — вызвать вручную
-      lockNow();
-    }
-  }, minutes * 60 * 1000);
-}
-
-/* ============================================================
-   ПАГИНАЦИЯ ЧАТОВ
-   ============================================================ */
-const LS_CHATS_PER_PAGE = 'vault_chats_per_page';
-let chatsPage = 1;   // текущая страница (1-based)
-
-function getChatsPerPage() {
-  const v = parseInt(localStorage.getItem(LS_CHATS_PER_PAGE) || '10', 10);
-  return (isNaN(v) || v < 1) ? 10 : v;
-}
-
-function setChatsPerPage(v) {
-  v = parseInt(v, 10);
-  if (isNaN(v) || v < 1) v = 10;
-  if (v > 1000) v = 1000;
-  localStorage.setItem(LS_CHATS_PER_PAGE, String(v));
-  chatsPage = 1;           // сбросить на первую страницу
-  renderChatList();
-}
-
-/** Явная блокировка (используется и кнопкой, и таймером). */
-function lockNow() {
+$('lockBtn').onclick = () => {
   activeChunksStore = 'chunks';
   abortAllTasks();
   clearFileCache();
@@ -5881,53 +5559,36 @@ function lockNow() {
   hideReplyPreview();
   hideCtxMenu();
 
-  // ← НОВОЕ: вернуть вкладки и кнопки (как в backToList)
-  $('mainTabs').classList.remove('hidden');
-  $('lockBtn').classList.remove('hidden');
-  $('wipeBtn').classList.remove('hidden');
-
   renderScreen('login');
   updateAttemptsHint();
-// Сбросить таймер — при следующем входе он запустится заново
-  if (autolockTimer) {
-    clearTimeout(autolockTimer);
-    autolockTimer = null;
+};
+
+$('wipeBtn').onclick = async () => {
+  if (confirm('Стереть ВСЁ хранилище (секреты, чаты, файлы) безвозвратно?')) {
+    await wipeAll();
   }
-}
+};
 
-/** Инициализация: повесить слушатели активности и выставить select. */
-function initAutolock() {
-  const select = $('autolockSelect');
-  if (select) {
-    select.value = String(getAutolockMinutes());
-    select.onchange = () => {
-      localStorage.setItem(LS_AUTOLOCK, select.value);
-      resetAutolockTimer();
-    };
+/* ============================================================
+   ЗАЩИТА ПРИ УХОДЕ
+   ============================================================ */
+window.addEventListener('pagehide', () => {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    persistMeta().catch(() => {});
   }
+  abortAllTasks();
+  clearFileCache();
+  clearFileKeyCache();
+  chunkCacheClear();
 
-  // Любое действие пользователя — сброс таймера.
-  // Используем pointerdown (покрывает мышь и тач), keydown (клавиатура), wheel (скролл).
-  const activity = () => {
-    if (!masterKey) return;   // не залогинен — не сбрасываем
-    resetAutolockTimer();
-  };
-  document.addEventListener('pointerdown', activity, { passive: true });
-  document.addEventListener('keydown', activity, { passive: true });
-  document.addEventListener('wheel', activity, { passive: true });
-  document.addEventListener('touchstart', activity, { passive: true });
-
-  // При входе (после логина) — запустить таймер
-  // Это можно сделать в loginBtn.onclick после успешного входа
-}
-
-function initChatsPerPage() {
-  const select = $('chatsPerPageSelect');
-  if (select) {
-    select.value = String(getChatsPerPage());
-    select.onchange = () => setChatsPerPage(select.value);
-  }
-}
+  masterKey = null;
+  meta = null;
+  chatMessages = null;
+  msgIndex.clear();
+  expandedMsgIds.clear(); 
+});
 
 /* ============================================================
    ЭКСПОРТ v3 — потоковый контейнер
@@ -6410,7 +6071,7 @@ function attachSwipeToReply(el, msgId) {
   let active = false, decided = false, isHorizontal = false;
 
   const THRESHOLD = 60;
-  const MAX_SHIFT = 80;   // ← вернули ограничитель
+  const MAX_SHIFT = 80;
 
   const onDown = (e) => {
     if (e.target.closest('a, button, .file-card, .img-preview, .reply-quote')) return;
@@ -6447,7 +6108,7 @@ function attachSwipeToReply(el, msgId) {
       return;
     }
 
-    curX = Math.max(dx, -MAX_SHIFT);   // ← ограничитель вернули
+    curX = Math.max(dx, -MAX_SHIFT);
     el.style.transform = `translateX(${curX}px)`;
   };
 
@@ -7030,14 +6691,6 @@ function expandAllInChat() {
   renderMessages();
 }
 
-function collapseAllInChat() {
-  if (!chatMessages) return;
-  chatMessages.forEach(m => {
-    expandedMsgIds.delete(m.id);
-  });
-  renderMessages();
-}
-
 async function loadThumbIntoCell(cell, fileId) {
   const f = meta.files[fileId];
   if (!f) { console.warn('thumb: no meta', fileId); return; }
@@ -7145,31 +6798,12 @@ function attachCellHandlers(cell, { onTap, onLongPress, onContext }) {
   // (но в современных браузерах pointerup всегда есть)
 }
 
+
+
 /* ============================================================
    ЗАПУСК
    ============================================================ */
 init();
-
-const scrollDownBtn = $('scrollDownBtn');
-
-function updateScrollDownBtn() {
-  const box = $('chatBox');
-  if (!box) return;
-  const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 200;
-  scrollDownBtn.style.display = nearBottom ? 'none' : 'flex';
-}
-
-$('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
-
-scrollDownBtn.onclick = () => {
-  if (!chatMessages || chatMessages.length === 0) return;
-  if (renderWin.end >= chatMessages.length) {
-    $('chatBox').scrollTop = $('chatBox').scrollHeight;
-    updateScrollDownBtn();
-  } else {
-    renderMessages({ scrollToBottom: true });
-  }
-};
 
 </script>
 
