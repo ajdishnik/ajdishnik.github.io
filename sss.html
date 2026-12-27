@@ -2647,7 +2647,7 @@ async function ensureFileKey(fileId) {
   const rec = await idbGet('files', fileId);
   if (!rec) throw new Error('Файл не найден: ' + fileId);
   if (!rec.wrappedKey) throw new Error('Нет wrappedKey для файла: ' + fileId);
-  if (rec.encVersion !== 2) throw new Error('Файл в старом формате (encVersion=' + rec.encVersion + ')');
+  if (rec.encVersion !== 2 && rec.encVersion !== 3) throw new Error('Файл в старом формате (encVersion=' + rec.encVersion + ')');
   const key = await unwrapFileKey(rec.wrappedKey);
   fileKeyCache.set(fileId, key);
   while (fileKeyCache.size > FILE_KEY_LRU_MAX) {
@@ -2947,14 +2947,16 @@ async function putFile(file, opts = {}) {
     }
 
     // --- метаданные файла в store 'files' (сами метаданные не шифруем — это индексы) ---
+    const encName = b64(new TextEncoder().encode(name));
+    const encType = b64(new TextEncoder().encode(type));
     const fileRec = {
       id: fileId,
-      name,
-      type,
+      name: encName,
+      type: encType,
       size: file.size,
       chunkSize,
       chunkCount,
-      encVersion: 2,
+      encVersion: 3,
       wrappedKey,
       thumb: thumbPayload,
       thumbInfo,
@@ -2992,9 +2994,9 @@ async function getChunk(fileId, idx) {
   if (cached) return cached;
 
   const rec = await idbGet('files', fileId);
-  if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
-  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
   if (!rec) throw new Error('Файл не найден');
+  if (rec.encVersion !== 2 && rec.encVersion !== 3) throw new Error('Файл в старом формате');
+  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
   if (idx < 0 || idx >= rec.chunkCount) throw new Error('Чанк вне диапазона');
 
   const payload = await idbGet('fileChunks', fileChunkKey(fileId, idx));
@@ -3023,7 +3025,7 @@ function readFileStream(fileId, opts = {}) {
     async start() {
       rec = await idbGet('files', fileId);
       if (!rec) throw new Error('Файл не найден');
-      if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
+      if (rec.encVersion !== 2 && rec.encVersion !== 3) throw new Error('Файл в старом формате');
     },
     async pull(controller) {
       try {
@@ -3060,9 +3062,9 @@ function readFileStream(fileId, opts = {}) {
 async function readFileBlob(fileId, opts = {}) {
   const { onProgress, signal } = opts;
   const rec = await idbGet('files', fileId);
-  if (rec.encVersion !== 2) throw new Error('Файл в старом формате');
-  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
   if (!rec) throw new Error('Файл не найден');
+  if (rec.encVersion !== 2 && rec.encVersion !== 3) throw new Error('Файл в старом формате');
+  if (typeof rec.chunkCount !== 'number') throw new Error('Повреждённые метаданные файла');
 
   const parts = [];
   let total = 0;
@@ -3075,7 +3077,8 @@ async function readFileBlob(fileId, opts = {}) {
   }
   if (total !== rec.size) throw new Error('Целостность файла нарушена');
 
-  return new Blob(parts, { type: rec.type || 'application/octet-stream' });
+  const decType = (rec.encVersion >= 3) ? new TextDecoder().decode(unb64(rec.type)) : (rec.type || 'application/octet-stream');
+  return new Blob(parts, { type: decType });
 }
 
 /* ---------- Скачивание (потоково, без сборки всего в RAM) ---------- */
@@ -3093,7 +3096,8 @@ async function downloadFile(fileId, opts = {}) {
   // Пытаемся через File System Access API
   if (typeof window.showSaveFilePicker === 'function') {
     try {
-      const handle = await window.showSaveFilePicker({ suggestedName: rec.name });
+      const decName = new TextDecoder().decode(unb64(rec.name));
+      const handle = await window.showSaveFilePicker({ suggestedName: decName });
       const writable = await handle.createWritable();
       const stream = readFileStream(fileId, { signal });
       const reader = stream.getReader();
@@ -3342,6 +3346,7 @@ async function updateMessageInChunks(chatId, msgId, patchFn) {
   const count = chat.chunks || 0;
   for (let i = 0; i < count; i++) {
     const chunk = await loadChunk(chatId, i);
+    if (!chunk) continue;
     const idx = chunk.findIndex(m => m.id === msgId);
     if (idx >= 0) {
       patchFn(chunk[idx]);
@@ -3793,7 +3798,13 @@ async function openChat(chatId) {
   pinSheetOpen = false;
   hideReplyPreview();
 
-  chatMessages = await loadAllMessages(chatId);
+  try {
+    chatMessages = await loadAllMessages(chatId);
+  } catch (e) {
+    activeChatId = null;
+    alert('Ошибка загрузки чата: ' + e.message);
+    return;
+  }
   msgIndex.clear();
   expandedMsgIds.clear();
   for (const m of chatMessages) msgIndex.set(m.id, m);
@@ -4429,6 +4440,7 @@ function formatBytes(b) {
 
 function renderFileCard(fileId) {
   const f = meta.files[fileId];
+  if (!f) return document.createElement('div');
   const card = document.createElement('div');
   card.className = 'file-card';
 
@@ -5196,7 +5208,7 @@ function tickClock() {
   $('clockTime').textContent = time;
   $('clock').dataset.text = `# ${date}, ${time}`;
 }
-setInterval(tickClock, 1000);
+let clockInterval = setInterval(tickClock, 1000);
 
 $('clock').onclick = async () => {
   const text = $('clock').dataset.text || '';
@@ -5613,8 +5625,8 @@ function showCtxMenu(e, items) {
   document.body.appendChild(menu);
 
   const rect = menu.getBoundingClientRect();
-  let x = (e.clientX ?? window.innerWidth / 2) - rect.width / 2;
-  let y = (e.clientY ?? window.innerHeight / 2) - rect.height / 2;
+  let x = (e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : window.innerWidth / 2)) - rect.width / 2;
+  let y = (e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : window.innerHeight / 2)) - rect.height / 2;
   x = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
   y = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
   menu.style.left = x + 'px';
@@ -5793,8 +5805,8 @@ $('loginBtn').onclick = async () => {
   err.textContent = '';
 
   const keyData = await idbGet('key', 'main');
-  activeChunksStore = keyData.activeChunksStore || 'chunks';
   if (!keyData) { renderScreen('setup'); return; }
+  activeChunksStore = keyData.activeChunksStore || 'chunks';
 
   if (keyData.wipeSalt && keyData.wipeHash) {
     try {
@@ -5823,6 +5835,7 @@ $('loginBtn').onclick = async () => {
 
     resetAttempts();
     $('loginPass').value = '';
+    if (!clockInterval) clockInterval = setInterval(tickClock, 1000);
     renderScreen('main');
     renderSecrets();
     renderChatList();
@@ -5860,12 +5873,15 @@ $('wipeBtn').onclick = async () => {
 /* ============================================================
    ЗАЩИТА ПРИ УХОДЕ
    ============================================================ */
-window.addEventListener('pagehide', () => {
-  if (persistTimer) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && meta) {
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
     persistMeta().catch(() => {});
   }
+});
+window.addEventListener('pagehide', () => {
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+  if (meta) persistMeta().catch(() => {});
   abortAllTasks();
   clearFileCache();
   clearFileKeyCache();
@@ -5875,7 +5891,7 @@ window.addEventListener('pagehide', () => {
   meta = null;
   chatMessages = null;
   msgIndex.clear();
-  expandedMsgIds.clear(); 
+  expandedMsgIds.clear();
 });
 
 /* ============================================================
@@ -5912,6 +5928,10 @@ function resetAutolockTimer() {
   }, minutes * 60 * 1000);
 }
 
+['click','keydown','pointerdown','touchstart'].forEach(evt => {
+  document.addEventListener(evt, () => { if (masterKey) resetAutolockTimer(); }, { passive: true });
+});
+
 /* ============================================================
    ПАГИНАЦИЯ ЧАТОВ
    ============================================================ */
@@ -5934,6 +5954,7 @@ function setChatsPerPage(v) {
 
 /** Явная блокировка (используется и кнопкой, и таймером). */
 function lockNow() {
+  if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
   activeChunksStore = 'chunks';
   abortAllTasks();
   clearFileCache();
