@@ -915,12 +915,20 @@ const workerSrc = document.getElementById("workerCode").textContent;
 const workerBlob = new Blob([workerSrc], { type: "text/javascript" });
 const workerUrl = URL.createObjectURL(workerBlob);
 
-const WORKER_COUNT = Math.max(2, Math.min(4, navigator.hardwareConcurrency || 4));
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const hw = navigator.hardwareConcurrency || 4;
+const WORKER_COUNT = isIOS
+    ? Math.max(2, Math.min(3, hw))
+    : Math.max(2, hw);
+
 const workers = [];
 const workerBusy = new Array(WORKER_COUNT).fill(false);
 const pendingManual = [];
 
-const BATCH_SIZE = 256;
+// iPhone: 512 (безопасно по памяти), десктоп: 1024
+const BATCH_SIZE = isIOS ? 512 : 1024;
+
 let lastBatch = null;
 let manualCounter = 0;
 let exhaustedOnce = false;
