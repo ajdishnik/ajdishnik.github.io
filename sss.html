@@ -1820,6 +1820,70 @@ body.wallpaper .menu-btn {
   font-variant-numeric: tabular-nums;
 }
 
+/* ============ Секции настроек (автоблокировка, чатов на странице) ============ */
+.settings-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--card, #1a1a22);
+  border: 1px solid var(--border, #2a2a35);
+  animation: rise .3s ease;
+}
+
+.settings-item label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.3;
+}
+
+/* select уже частично оформлен, но приведём к общей высоте/виду */
+.settings-item select {
+  min-width: 130px;
+  max-width: 55%;
+  padding: 8px 30px 8px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+  background-color: var(--card2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+
+.settings-item select:hover {
+  border-color: var(--border-focus);
+  background-color: var(--card2-hover);
+}
+
+/* Светлая тема — как у .card */
+body.light .settings-item {
+  background: #ffffff;
+  border-color: rgba(0,0,0,.08);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Тема с обоями */
+body.wallpaper .settings-item {
+  background: rgba(18, 17, 32, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Мобильная адаптация */
+@media (max-width: 400px) {
+  .settings-item {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .settings-item label { font-size: 13px; }
+  .settings-item select { min-width: 110px; padding: 7px 26px 7px 10px; }
+}
 
 
 /* ============ Адаптив ============ */
@@ -1881,7 +1945,7 @@ h1 { font-size: 21px; }
 
     <button id="loginBtn">Открыть</button>
 
-    <div class="hint" id="attemptsHint">Осталось попыток: 2</div>
+    <div class="hint" id="attemptsHint">Осталось попыток: 3</div>
     <div id="loginErr" class="err"></div>
   </div>
 
@@ -2230,7 +2294,7 @@ const DB_VERSION = 3;                 // ← подняли: добавлен st
 const LS_ATTEMPTS = 'vault_attempts_v4';
 const PBKDF2_ITER = 200000;
 const WIPE_ITER = 200000;
-const MAX_ATTEMPTS = 2;
+const MAX_ATTEMPTS = 3;
 
 const CHUNK_SIZE = 200;               // сообщений в одном чанке
 const RENDER_WINDOW = 120;            // сообщений в DOM одновременно
@@ -5646,6 +5710,12 @@ async function init() {
    ПОЛНАЯ ОЧИСТКА
    ============================================================ */
 async function wipeAll(reason = '') {
+  // Сбросить таймер автоблокировки — иначе он сработает после wipe
+  if (autolockTimer) {
+    clearTimeout(autolockTimer);
+    autolockTimer = null;
+  }
+
   activeChunksStore = 'chunks';
   abortAllTasks();
   clearFileCache();
@@ -5781,6 +5851,11 @@ $('loginPass').addEventListener('keydown', e => {
    БЛОКИРОВКА / СТИРАНИЕ
    ============================================================ */
 $('lockBtn').onclick = lockNow;
+$('wipeBtn').onclick = async () => {
+  if (confirm('Стереть ВСЁ хранилище (секреты, чаты, файлы) безвозвратно?')) {
+    await wipeAll();
+  }
+};
 
 /* ============================================================
    ЗАЩИТА ПРИ УХОДЕ
