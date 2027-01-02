@@ -6561,6 +6561,9 @@ async function importVault() {
     }
     if (!foundKey || !foundMeta) throw new Error('В контейнере нет key/meta');
 
+    // ВАЖНО: определяем целевой store ДО записи, чтобы чанки легли в тот же store, что и в key
+    activeChunksStore = foundKey.activeChunksStore || 'chunks';
+
     // Проверка мастер-пароля
     status.textContent = 'Проверка мастер-пароля…';
     bar.style.width = '15%';
@@ -6631,7 +6634,6 @@ async function importVault() {
     if (fileRecBatch.length) await idbPutMany('files', fileRecBatch);
 
     await idbPut('key', 'main', foundKey);
-	activeChunksStore = foundKey.activeChunksStore || 'chunks';
     await idbPut('meta', 'data', foundMeta);
 
     bar.style.width = '100%';
