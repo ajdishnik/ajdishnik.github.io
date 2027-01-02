@@ -2383,6 +2383,7 @@ const WIPE_ITER = 200000;
 const MAX_ATTEMPTS = 3;
 
 const CHUNK_SIZE = 200;               // сообщений в одном чанке
+const RENDER_WINDOW = 120;            // сообщений в DOM одновременно
 const PERSIST_DEBOUNCE = 300;         // мс
 
 const MSG_COLLAPSE_THRESHOLD = 300;   // если длиннее — сворачиваем
@@ -4069,6 +4070,11 @@ function findMessage(id) {
   return msgIndex.get(id) || null;
 }
 
+let renderWin = {
+  start: 0,
+  end: 0,
+  spacers: { top: null, bottom: null },
+};
 
 function renderMessages(opts = {}) {
   const { scrollToBottom = false, focusId = null } = opts;
@@ -4086,11 +4092,56 @@ function renderMessages(opts = {}) {
   const total = chatMessages ? chatMessages.length : 0;
   if (total === 0) {
     box.innerHTML = '<div class="empty">Пока пусто.<br>Напишите первое сообщение.</div>';
+    renderWin.start = 0;
+    renderWin.end = 0;
     return;
   }
 
-  // ─── РЕНДЕРИМ ВСЕ ЗАГРУЖЕННЫЕ СООБЩЕНИЯ (макс. 2 чанка = 400) ───
-  for (let idx = 0; idx < total; idx++) {
+  let start, end;
+  if (scrollToBottom) {
+    // Прокрутить в самый низ: показываем последние RENDER_WINDOW сообщений
+    end = total;
+    start = Math.max(0, total - RENDER_WINDOW);
+  } else if (focusId) {
+    // Прокрутить к конкретному сообщению: центрируем окно вокруг него
+    const idx = chatMessages.findIndex(m => m.id === focusId);
+    if (idx < 0) {
+      start = Math.max(0, total - RENDER_WINDOW);
+      end = total;
+    } else {
+      start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
+      end = Math.min(total, start + RENDER_WINDOW);
+    }
+  } else {
+    // Сохраняем текущее окно (renderWin.start / renderWin.end),
+    // но уважаем renderWin.end, если он уже задан (например, из renderMessagesWindow).
+    start = renderWin.start;
+    if (renderWin.end > start) {
+      end = Math.min(total, renderWin.end);
+    } else {
+      end = Math.min(total, start + RENDER_WINDOW);
+    }
+    // Защита от пустого/инвертированного окна
+    if (start >= total || end <= start) {
+      start = Math.max(0, total - RENDER_WINDOW);
+      end = total;
+    }
+    // Максимальный размер окна: один чанк + буфер (управляется scroll-handler'ом)
+    const MAX_WINDOW = CHUNK_SIZE + RENDER_WINDOW;
+    if (end - start > MAX_WINDOW) {
+      end = Math.min(total, start + MAX_WINDOW);
+    }
+  }
+
+  renderWin.start = start;
+  renderWin.end = end;
+
+  const topSpacer = document.createElement('div');
+  topSpacer.className = 'virt-spacer-top';
+  topSpacer.style.height = '0px';
+  box.appendChild(topSpacer);
+
+  for (let idx = start; idx < end; idx++) {
     const m = chatMessages[idx];
     const prev = idx > 0 ? chatMessages[idx - 1] : null;
     const curTs = m.ts || Date.now();
@@ -4293,6 +4344,11 @@ function renderMessages(opts = {}) {
     box.appendChild(el);
   }
 
+  const bottomSpacer = document.createElement('div');
+  bottomSpacer.className = 'virt-spacer-bottom';
+  bottomSpacer.style.height = '0px';
+  box.appendChild(bottomSpacer);
+
   if (scrollToBottom) {
     box.scrollTop = box.scrollHeight;
     // Повторно прокручиваем после того, как DOM «устаканится»
@@ -4333,48 +4389,105 @@ function renderMessages(opts = {}) {
  * anchor.fromTop === true  → сохраняем расстояние от верха (при догрузке сверху).
  * anchor.fromTop === false → сохраняем scrollTop как есть (при догрузке снизу).
  */
+function renderMessagesWindow(newStart, newEnd, anchor) {
+  const box = $('chatBox');
+  const prevScrollTop = box.scrollTop;
+  const prevScrollHeight = box.scrollHeight;
+
+  const total = chatMessages.length;
+  let s = Math.max(0, Math.min(newStart, Math.max(0, total - 1)));
+  let e = Math.min(total, Math.max(s + 1, newEnd));   // end всегда > start
+  renderWin.start = s;
+  renderWin.end = e;
+
+  renderMessages({ preserveFocus: true });
+
+  if (anchor && anchor.fromTop) {
+    // При подгрузке СВЕРХУ: сохраняем ту же визуальную позицию
+    const newScrollHeight = box.scrollHeight;
+    const delta = newScrollHeight - prevScrollHeight;
+    box.scrollTop = prevScrollTop + delta;
+  } else {
+    // При подгрузке СНИЗУ: фиксируем на самом дне (как в Telegram)
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
 let scrollLoadLock = false;
-let justOpenedChat = false;
-let suppressScrollLoad = false;
+let justOpenedChat = false;   // ← НОВОЕ
+let suppressScrollLoad = false;   // ← НОВОЕ: не догружать окно во время программного скролла к хиту
 
 $('chatBox').addEventListener('scroll', () => {
-  if (scrollLoadLock || suppressScrollLoad || lazyLoading) return;
+  if (scrollLoadLock) return;
+  if (suppressScrollLoad) return;
   if (!chatMessages || chatMessages.length === 0) return;
   if (searchQuery) return;
+  if (lazyLoading) return;
 
-  if (justOpenedChat) { justOpenedChat = false; return; }
-
-  const box = $('chatBox');
-  const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 50;
-
-  // ═══ ВЕРХ: подгружаем предыдущий чанк из IDB ═══
-  if (box.scrollTop < 300 && !nearBottom && chatMsgStart > 0) {
-    lazyLoading = true;
-    const prevChunkIdx = Math.floor((chatMsgStart - 1) / CHUNK_SIZE);
-    loadChunk(activeChatId, prevChunkIdx).then(prevChunk => {
-      if (!activeChatId) { lazyLoading = false; return; }
-      const firstMsgEl = box.querySelector('.msg');
-      const firstMsgId = firstMsgEl?.dataset?.id || null;
-      const firstMsgOldOffset = firstMsgEl ? firstMsgEl.offsetTop : 0;
-      const prevScrollTop = box.scrollTop;
-      chatMessages = prevChunk.concat(chatMessages);
-      chatMsgStart = prevChunkIdx * CHUNK_SIZE;
-      for (const m of prevChunk) msgIndex.set(m.id, m);
-      suppressScrollLoad = true;
-      renderMessages();
-      // Корректное восстановление: новый offset − старый offset + старый scroll
-      if (firstMsgId) {
-        const el = box.querySelector('[data-id="' + firstMsgId + '"]');
-        if (el) box.scrollTop = el.offsetTop - firstMsgOldOffset + prevScrollTop;
-      }
-      setTimeout(() => { suppressScrollLoad = false; }, 100);
-      lazyLoading = false;
-    }).catch(() => { lazyLoading = false; });
+  if (justOpenedChat) {
+    justOpenedChat = false;
     return;
   }
 
-  // ═══ НИЗ: не догружаем — мы всегда открываем чат с последних сообщений ═══
-  // Скролл вниз = просто скролл по уже загруженным сообщениям.
+  const box = $('chatBox');
+  const total = chatMessages.length;
+  const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 50;
+
+  // ═══ ВЕРХ: lazy-load предыдущего чанка из IDB ═══
+  if (box.scrollTop < 200 && !nearBottom) {
+    // Уровень 1: данные ещё не загружены — подгружаем чанк из IDB
+    if (renderWin.start === 0 && chatMsgStart > 0) {
+      lazyLoading = true;
+      const prevChunkIdx = Math.floor((chatMsgStart - 1) / CHUNK_SIZE);
+      loadChunk(activeChatId, prevChunkIdx).then(prevChunk => {
+        if (!activeChatId) { lazyLoading = false; return; }
+        const prependLen = prevChunk.length;
+        chatMessages = prevChunk.concat(chatMessages);
+        chatMsgStart = prevChunkIdx * CHUNK_SIZE;
+        for (const m of prevChunk) msgIndex.set(m.id, m);
+        // Сдвигаем рендер-окно, сохраняя тот же видимый контент
+        const newStart = renderWin.start + prependLen;
+        const newEnd = Math.min(chatMessages.length, renderWin.end + prependLen);
+        renderMessagesWindow(newStart, newEnd, { fromTop: true });
+        lazyLoading = false;
+      }).catch(() => { lazyLoading = false; });
+      return;
+    }
+    // Уровень 2: данные есть, расширяем рендер-окно
+    if (renderWin.start > 0) {
+      scrollLoadLock = true;
+      const newStart = Math.max(0, renderWin.start - RENDER_WINDOW);
+      renderMessagesWindow(newStart, renderWin.end, { fromTop: true });
+      setTimeout(() => { scrollLoadLock = false; }, 100);
+      return;
+    }
+  }
+
+  // ═══ НИЗ: lazy-load следующего чанка из IDB ═══
+  if (nearBottom) {
+    // Уровень 1: ещё есть незадгруженные чанки
+    if (renderWin.end >= total && chatMsgStart + total < chatTotalMsgs) {
+      lazyLoading = true;
+      const nextChunkIdx = Math.floor((chatMsgStart + total) / CHUNK_SIZE);
+      loadChunk(activeChatId, nextChunkIdx).then(nextChunk => {
+        if (!activeChatId) { lazyLoading = false; return; }
+        chatMessages = chatMessages.concat(nextChunk);
+        for (const m of nextChunk) msgIndex.set(m.id, m);
+        const newEnd = Math.min(chatMessages.length, total + RENDER_WINDOW);
+        renderMessagesWindow(renderWin.start, newEnd, { fromTop: false });
+        lazyLoading = false;
+      }).catch(() => { lazyLoading = false; });
+      return;
+    }
+    // Уровень 2: расширяем рендер-окно
+    if (renderWin.end < total) {
+      scrollLoadLock = true;
+      const newEnd = Math.min(total, renderWin.end + RENDER_WINDOW);
+      renderMessagesWindow(renderWin.start, newEnd, { fromTop: false });
+      setTimeout(() => { scrollLoadLock = false; }, 100);
+      return;
+    }
+  }
 }, { passive: true });
 
 /* ============================================================
@@ -5196,7 +5309,8 @@ function closeSearch() {
   for (let i = 0; i < renderedMsgs.length; i++) {
     if (renderedMsgs[i].getBoundingClientRect().bottom > boxTop + 2) {
       anchorId = renderedMsgs[i].dataset.id;
-      anchorChatIdx = i;
+      // Абсолютный индекс = старт виртуального окна + локальный
+      anchorChatIdx = renderWin.start + i;
       break;
     }
   }
@@ -5204,6 +5318,12 @@ function closeSearch() {
   searchQuery = '';
   searchHits = [];
   searchCurrent = -1;
+
+  // 2) Гарантируем, что якорь попадёт в новое виртуальное окно
+  if (anchorChatIdx >= 0) {
+    renderWin.start = Math.max(0, anchorChatIdx - 5);
+    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
+  }
 
   renderMessages();
 
@@ -7498,8 +7618,12 @@ $('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
 
 scrollDownBtn.onclick = () => {
   if (!chatMessages || chatMessages.length === 0) return;
-  $('chatBox').scrollTop = $('chatBox').scrollHeight;
-  updateScrollDownBtn();
+  if (renderWin.end >= chatMessages.length) {
+    $('chatBox').scrollTop = $('chatBox').scrollHeight;
+    updateScrollDownBtn();
+  } else {
+    renderMessages({ scrollToBottom: true });
+  }
 };
 
 /* ============================================================
