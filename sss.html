@@ -5572,6 +5572,30 @@ $('tabChats').onclick = () => {
   renderChatList();
 };
 
+// Обновление информации о хранилище
+async function updateStorageInfo() {
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+
+      const used = est.usage || 0;
+      const total = est.quota || 0;
+
+      const pct = total > 0
+        ? Math.min(100, (used / total) * 100)
+        : 0;
+
+      $('storageBar').style.width = pct + '%';
+      $('storageUsed').textContent = fmtBytes(used) + ' занято';
+      $('storageTotal').textContent = 'из ' + fmtBytes(total);
+
+    } catch {
+      $('storageUsed').textContent = 'недоступно';
+      $('storageTotal').textContent = '';
+    }
+  }
+}
+
 $('tabSettings').onclick = () => {
   $('tabSettings').classList.add('active');
   $('tabSecrets').classList.remove('active');
@@ -5583,20 +5607,7 @@ $('tabSettings').onclick = () => {
 
   showFab(false);
 
-  // Обновляем информацию о хранилище
-  if (navigator.storage && navigator.storage.estimate) {
-    navigator.storage.estimate().then(est => {
-      const used = est.usage || 0;
-      const total = est.quota || 0;
-      const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
-      $('storageBar').style.width = pct + '%';
-      $('storageUsed').textContent = fmtBytes(used) + ' занято';
-      $('storageTotal').textContent = 'из ' + fmtBytes(total);
-    }).catch(() => {
-      $('storageUsed').textContent = 'недоступно';
-      $('storageTotal').textContent = '';
-    });
-  }
+  updateStorageInfo();
 };
 
 function fmtBytes(b) {
