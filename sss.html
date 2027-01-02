@@ -5572,30 +5572,42 @@ $('tabChats').onclick = () => {
   renderChatList();
 };
 
+
 // Обновление информации о хранилище
 async function updateStorageInfo() {
-  if (navigator.storage && navigator.storage.estimate) {
-    try {
-      const est = await navigator.storage.estimate();
+  const usedEl = $('storageUsed');
+  const totalEl = $('storageTotal');
+  const barEl = $('storageBar');
 
-      const used = est.usage || 0;
-      const total = est.quota || 0;
-
-      const pct = total > 0
-        ? Math.min(100, (used / total) * 100)
-        : 0;
-
-      $('storageBar').style.width = pct + '%';
-      $('storageUsed').textContent = fmtBytes(used) + ' занято';
-      $('storageTotal').textContent = 'из ' + fmtBytes(total);
-
-    } catch {
-      $('storageUsed').textContent = 'недоступно';
-      $('storageTotal').textContent = '';
+  try {
+    if (!navigator.storage ||
+        typeof navigator.storage.estimate !== 'function') {
+      usedEl.textContent = 'не поддерживается';
+      totalEl.textContent = '';
+      return;
     }
+
+    const est = await navigator.storage.estimate();
+
+    const used = Number(est.usage) || 0;
+    const total = Number(est.quota) || 0;
+
+    const pct = total > 0
+      ? Math.min(100, (used / total) * 100)
+      : 0;
+
+    usedEl.textContent = fmtBytes(used) + ' занято';
+    totalEl.textContent = 'из ' + fmtBytes(total);
+    barEl.style.width = pct + '%';
+
+  } catch (error) {
+    usedEl.textContent = 'недоступно';
+    totalEl.textContent = '';
+    console.warn('Ошибка Storage API:', error);
   }
 }
 
+// Переключение на настройки
 $('tabSettings').onclick = () => {
   $('tabSettings').classList.add('active');
   $('tabSecrets').classList.remove('active');
@@ -5610,8 +5622,12 @@ $('tabSettings').onclick = () => {
   updateStorageInfo();
 };
 
-// Запускаем автоматическое обновление один раз
-setInterval(updateStorageInfo, 2000);
+// Автоматическое обновление один раз
+setInterval(updateStorageInfo, 3000);
+
+// Первоначальное обновление
+updateStorageInfo();
+
 
 function fmtBytes(b) {
   if (b === 0) return '0 Б';
