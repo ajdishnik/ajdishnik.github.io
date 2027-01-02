@@ -608,7 +608,7 @@
     height: 62vh;
     min-height: 240px;
     overflow-y: auto;
-	overflow-x: visible;
+	overflow-x: hidden;
     padding: 0 2px 4px;
     background: transparent;
     border: none;
@@ -654,19 +654,39 @@
   }
 
   .msg.swiping { transition: none; }
-  .msg.swipe-reply { transform: translateX(-72px); }
-  .msg.swipe-reply::after {
+  .msg.swipe-active {
+    border-right: 3px solid var(--accent);
+    box-shadow: 4px 0 16px rgba(0,224,164,.25), var(--shadow-sm);
+  }
+  .msg.swipe-active::before {
     content: '↩';
     position: absolute;
-    right: -56px;
+    right: -28px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 20px;
+    font-size: 18px;
     color: var(--accent);
-    opacity: 0;
-    animation: swipeIconIn .18s ease forwards;
+    opacity: 1;
+    animation: swipeIconIn .15s ease forwards;
+    pointer-events: none;
   }
-  @keyframes swipeIconIn { to { opacity: 1; } }
+  .msg.swipe-reply {
+    border-right: 3px solid var(--accent);
+    box-shadow: 4px 0 20px rgba(0,224,164,.35), var(--shadow-sm);
+  }
+  .msg.swipe-reply::before {
+    content: '↩';
+    position: absolute;
+    right: -28px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 18px;
+    color: var(--accent);
+    opacity: 1;
+    animation: swipeIconIn .15s ease forwards;
+    pointer-events: none;
+  }
+  @keyframes swipeIconIn { from { opacity: 0; } to { opacity: 1; } }
 
   .msg .txt {
     white-space: pre-wrap;
@@ -708,6 +728,9 @@
     justify-content: flex-end;
     align-items: center;
     gap: 8px;
+  }
+  .msg .meta > span:first-child {
+    margin-right: auto;
   }
   .msg .meta .pin-mark { color: var(--accent); font-size: 11px; }
 
@@ -1885,6 +1908,57 @@ body.wallpaper .settings-item {
   .settings-item select { min-width: 110px; padding: 7px 26px 7px 10px; }
 }
 
+/* ============ Хранилище (Storage) ============ */
+.storage-section {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  border: 1px solid var(--border);
+  animation: rise .3s ease;
+}
+body.light .storage-section {
+  background: #ffffff;
+  border-color: rgba(0,0,0,.08);
+  box-shadow: var(--shadow-sm);
+}
+body.wallpaper .storage-section {
+  background: rgba(18, 17, 32, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.storage-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.storage-bar-wrap {
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--card2);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.storage-bar {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transition: width .6s ease;
+  width: 0%;
+}
+.storage-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
 
 /* ============ Адаптив ============ */
 @media (max-width: 400px) {
@@ -2265,6 +2339,18 @@ h1 { font-size: 21px; }
 
       </div>
 
+      <!-- Хранилище -->
+      <div class="storage-section">
+        <div class="storage-title">💾 Хранилище</div>
+        <div class="storage-bar-wrap">
+          <div class="storage-bar" id="storageBar"></div>
+        </div>
+        <div class="storage-labels">
+          <span id="storageUsed">—</span>
+          <span id="storageTotal">—</span>
+        </div>
+      </div>
+
     </div>
 
     <!-- =====================================
@@ -2323,6 +2409,16 @@ let activeChatId = null;
 let chatMessages = null;              // плоский массив сообщений активного чата
 let msgIndex = new Map();             // id -> message
 const expandedMsgIds = new Set();     // id сообщений, развёрнутых пользователем
+const LS_EXPANDED = 'vault_expanded_msgs';
+(function restoreExpanded() {
+  try {
+    const raw = localStorage.getItem(LS_EXPANDED);
+    if (raw) JSON.parse(raw).forEach(id => expandedMsgIds.add(id));
+  } catch {}
+})();
+function saveExpandedIds() {
+  try { localStorage.setItem(LS_EXPANDED, JSON.stringify([...expandedMsgIds])); } catch {}
+}
 let visibleSecretIds = new Set();
 let replyToId = null;
 let sortMode = 'date';
@@ -3122,7 +3218,7 @@ async function downloadFile(fileId, opts = {}) {
   const blob = await readFileBlob(fileId, { onProgress, signal });
   const url = URL.createObjectURL(blob);
   try {
-    downloadUrl(url, rec.name);
+    downloadUrl(url, new TextDecoder().decode(unb64(rec.name)));
   } finally {
     // ревокаем чуть позже, чтобы браузер успел начать скачивание
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60000);
@@ -3414,7 +3510,7 @@ function renderScreen(name) {
     $('list').innerHTML = '';
     hideReplyPreview();
     hideCtxMenu();
-	expandedMsgIds.clear();
+	expandedMsgIds.clear(); saveExpandedIds();
     showFab(false);
   }
 }
@@ -3477,7 +3573,7 @@ function renderSecrets() {
     del.style.background = 'var(--danger-soft)';
     del.style.color = 'var(--danger)';
     del.onclick = async () => {
-      meta.secrets.splice(idx, 1);
+      meta.secrets.splice(meta.secrets.findIndex(x => x.id === s.id), 1);
       visibleSecretIds.delete(s.id);
       await persistMeta();
       renderSecrets();
@@ -3559,7 +3655,7 @@ function openEditor({ title = 'Редактировать', value = '', saveLabe
    ============================================================ */
 function dayKey(ts) {
   const d = new Date(ts);
-  return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 }
 
 function formatDateSeparator(ts) {
@@ -3575,13 +3671,13 @@ function formatDateSeparator(ts) {
   if (sameDay(d, yesterday)) return 'Вчера';
   const opts = { day: 'numeric', month: 'long' };
   if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
-  return d.toLocaleDateString('ru-RU', opts).replace(' г.', '');
+  return d.toLocaleDateString('ru-RU', opts).replace(' г.', 'г.');
 }
 
 function formatDateAbsolute(ts) {
   const d = new Date(ts);
   return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
-    .replace(' г.', '');
+    .replace(' г.', 'г.');
 }
 
 function formatChatTime(ts) {
@@ -3591,7 +3687,7 @@ function formatChatTime(ts) {
   if (d.toDateString() === now.toDateString()) {
     return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace(' г.', '');
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace(' г.', 'г.');
 }
 
 function formatMsgTime(date) {
@@ -3683,20 +3779,31 @@ function renderChatList() {
       el.append(body, time);
     }
 
-    el.onclick = () => openChat(c.id);
+    el.onclick = () => {
+      if (el._lpFired) { el._lpFired = false; return; }
+      openChat(c.id);
+    };
     el.oncontextmenu = (e) => { e.preventDefault(); openChatMenu(e, c); };
 
     el.addEventListener('pointerdown', (e) => {
-      const timer = setTimeout(() => openChatMenu(e, c), 500);
+      const timer = setTimeout(() => { el._lpFired = true; openChatMenu(e, c); }, 500);
+      let moved = false, sx = e.clientX, sy = e.clientY;
+      const onMove = (ev) => {
+        if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) {
+          moved = true;
+          clear();
+        }
+      };
       const clear = () => {
         clearTimeout(timer);
-        el.removeEventListener('pointerup', clear);
-        el.removeEventListener('pointercancel', clear);
-        el.removeEventListener('pointermove', clear);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        el.removeEventListener('pointermove', onMove);
       };
-      el.addEventListener('pointerup', clear);
-      el.addEventListener('pointercancel', clear);
-      el.addEventListener('pointermove', clear);
+      const onUp = () => { clear(); };
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+      el.addEventListener('pointermove', onMove);
     });
 
     list.appendChild(el);
@@ -3782,7 +3889,7 @@ async function deleteChat(chatId) {
     activeChatId = null;
     chatMessages = null;
     msgIndex.clear();
-	expandedMsgIds.clear(); 
+	expandedMsgIds.clear(); saveExpandedIds(); 
   }
   await flushPersistMeta();
 }
@@ -3806,7 +3913,7 @@ async function openChat(chatId) {
     return;
   }
   msgIndex.clear();
-  expandedMsgIds.clear();
+  expandedMsgIds.clear(); saveExpandedIds();
   for (const m of chatMessages) msgIndex.set(m.id, m);
 
   $('chatsListView').classList.add('hidden');
@@ -3831,7 +3938,7 @@ function backToList() {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
-  expandedMsgIds.clear();
+  expandedMsgIds.clear(); saveExpandedIds();
   pinSheetOpen = false;
   hideReplyPreview();
 
@@ -4042,7 +4149,7 @@ function renderMessages(opts = {}) {
 		toggle.textContent = '▾';
 		toggle.onclick = (e) => {
 		  e.stopPropagation();
-		  expandedMsgIds.add(m.id);
+		  expandedMsgIds.add(m.id); saveExpandedIds();
 		  renderMessages({ preserveFocus: true });
 		};
 		txt.appendChild(toggle);
@@ -4059,7 +4166,7 @@ function renderMessages(opts = {}) {
 		  collapse.textContent = '▴';
 		  collapse.onclick = (e) => {
 			e.stopPropagation();
-			expandedMsgIds.delete(m.id);
+			expandedMsgIds.delete(m.id); saveExpandedIds();
 			renderMessages({ preserveFocus: true });
 		  };
 		  txt.appendChild(collapse);
@@ -4742,8 +4849,8 @@ function showGallery(items, startIndex = 0) {
   attachGallerySwipe(viewer, go, () => { swipeJustHappened = true; });
 
   const onKey = (e) => {
-    if (e.key === 'ArrowLeft')  { e.preventDefault(); go(+1); }
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(-1); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); go(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(+1); }
     if (e.key === 'Escape')     { e.preventDefault(); viewer.remove(); }
   };
   document.addEventListener('keydown', onKey);
@@ -4810,7 +4917,14 @@ function attachGallerySwipe(el, go, onSwipe) {
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', finish);
   el.addEventListener('pointercancel', finish);
-  el.addEventListener('pointerleave', finish);
+  el.addEventListener('pointerleave', (ev) => {
+    // только если палец реально ушёл за границу, а не микродвижение
+    const r = el.getBoundingClientRect();
+    const x = ev.clientX, y = ev.clientY;
+    if (x < r.left - 5 || x > r.right + 5 || y < r.top - 5 || y > r.bottom + 5) {
+      finish();
+    }
+  });
 }
 
 /* ---------- Viewer'ы ---------- */
@@ -5012,7 +5126,7 @@ $('sendBtn').addEventListener('pointerdown', e => e.preventDefault());
 $('sendBtn').addEventListener('mousedown', e => e.preventDefault());
 
 chatInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendChat(); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendChat().catch(console.error); }
   if (e.key === 'Escape' && replyToId) { e.preventDefault(); hideReplyPreview(); }
 });
 
@@ -5077,10 +5191,46 @@ function closeSearch() {
   $('searchBar').classList.add('hidden');
   $('searchInput').value = '';
   $('searchCount').textContent = '';
+
+  // 1) Запоминаем ID и абсолютный индекс в chatMessages
+  const box = $('chatBox');
+  const boxTop = box.getBoundingClientRect().top;
+  const renderedMsgs = box.querySelectorAll('.msg[data-id]');
+  let anchorId = null;
+  let anchorChatIdx = -1;
+  for (let i = 0; i < renderedMsgs.length; i++) {
+    if (renderedMsgs[i].getBoundingClientRect().bottom > boxTop + 2) {
+      anchorId = renderedMsgs[i].dataset.id;
+      // Абсолютный индекс = старт виртуального окна + локальный
+      anchorChatIdx = renderWin.start + i;
+      break;
+    }
+  }
+
   searchQuery = '';
   searchHits = [];
   searchCurrent = -1;
+
+  // 2) Гарантируем, что якорь попадёт в новое виртуальное окно
+  if (anchorChatIdx >= 0) {
+    renderWin.start = Math.max(0, anchorChatIdx - 5);
+    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
+  }
+
   renderMessages();
+
+  // 3) Скроллим к якорному сообщению (id-based, не индекс-based)
+  if (anchorId) {
+    suppressScrollLoad = true;
+    requestAnimationFrame(() => {
+      const el = box.querySelector(`.msg[data-id="${anchorId}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
+      setTimeout(() => { suppressScrollLoad = false; }, 800);
+    });
+  }
+  updateScrollDownBtn();
 }
 
 $('chatSearchBtn').onclick = () => {
@@ -5208,7 +5358,7 @@ function tickClock() {
   $('clockTime').textContent = time;
   $('clock').dataset.text = `# ${date}, ${time}`;
 }
-let clockInterval = setInterval(tickClock, 1000);
+let clockInterval = null; if (!clockInterval) clockInterval = setInterval(tickClock, 1000);
 
 $('clock').onclick = async () => {
   const text = $('clock').dataset.text || '';
@@ -5432,7 +5582,29 @@ $('tabSettings').onclick = () => {
   $('paneChats').classList.add('hidden');
 
   showFab(false);
+
+  // Обновляем информацию о хранилище
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(est => {
+      const used = est.usage || 0;
+      const total = est.quota || 0;
+      const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+      $('storageBar').style.width = pct + '%';
+      $('storageUsed').textContent = fmtBytes(used) + ' занято';
+      $('storageTotal').textContent = 'из ' + fmtBytes(total);
+    }).catch(() => {
+      $('storageUsed').textContent = 'недоступно';
+      $('storageTotal').textContent = '';
+    });
+  }
 };
+
+function fmtBytes(b) {
+  if (b === 0) return '0 Б';
+  const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+  const i = Math.floor(Math.log(b) / Math.log(1024));
+  return (b / Math.pow(1024, i)).toFixed(i > 1 ? 1 : 0) + ' ' + units[i];
+}
 
 /* ============================================================
    СОРТИРОВКА
@@ -5547,7 +5719,7 @@ $('chatMenuBtn').onclick = (e) => {
       await clearChatMessages(activeChatId);
       chatMessages = [];
       msgIndex.clear();
-      expandedMsgIds.clear();          // ← добавить (см. предыдущий ответ)
+      expandedMsgIds.clear(); saveExpandedIds();          // ← добавить (см. предыдущий ответ)
       chat.lastPreview = '';
       chat.updatedAt = Date.now();
       await flushPersistMeta();
@@ -5744,7 +5916,7 @@ async function wipeAll(reason = '') {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
-  expandedMsgIds.clear(); 
+  expandedMsgIds.clear(); saveExpandedIds(); 
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -5762,9 +5934,9 @@ $('setupBtn').onclick = async () => {
   const err = $('setupErr');
   err.textContent = '';
 
-  if (p1.length < 1) { err.textContent = 'Мастер-пароль: минимум 6 символов'; return; }
+  if (p1.length < 1) { err.textContent = 'Мастер-пароль: минимум 1 символ'; return; }
   if (p1 !== p2)     { err.textContent = 'Мастер-пароли не совпадают'; return; }
-  if (w1.length < 1) { err.textContent = 'Пароль уничтожения: минимум 6 символов'; return; }
+  if (w1.length < 1) { err.textContent = 'Пароль уничтожения: минимум 1 символ'; return; }
   if (w1 !== w2)     { err.textContent = 'Пароли уничтожения не совпадают'; return; }
   if (w1 === p1)     { err.textContent = 'Пароли не должны совпадать'; return; }
 
@@ -5789,6 +5961,7 @@ $('setupBtn').onclick = async () => {
     resetAttempts();
     renderScreen('main');
     renderSecrets();
+    initChatsPerPage();
     renderChatList();
     $('tabChats').click();
   } catch (e) {
@@ -5838,6 +6011,7 @@ $('loginBtn').onclick = async () => {
     if (!clockInterval) clockInterval = setInterval(tickClock, 1000);
     renderScreen('main');
     renderSecrets();
+    initChatsPerPage();
     renderChatList();
     $('tabChats').click();
 	resetAutolockTimer();
@@ -5891,7 +6065,7 @@ window.addEventListener('pagehide', () => {
   meta = null;
   chatMessages = null;
   msgIndex.clear();
-  expandedMsgIds.clear();
+  expandedMsgIds.clear(); saveExpandedIds();
 });
 
 /* ============================================================
@@ -5966,7 +6140,7 @@ function lockNow() {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
-  expandedMsgIds.clear();
+  expandedMsgIds.clear(); saveExpandedIds();
   visibleSecretIds.clear();
   replyToId = null;
 
@@ -6107,7 +6281,7 @@ const REC_END       = 5;
  */
 async function exportVault() {
   const p1 = $('exportPass').value, p2 = $('exportPass2').value;
-  if (p1.length < 1) { alert('Пароль контейнера: минимум 4 символа'); return; }
+  if (p1.length < 1) { alert('Пароль контейнера: минимум 1 символ'); return; }
   if (p1 !== p2)     { alert('Пароли не совпадают'); return; }
 
   const prog = $('exportProgress'), bar = prog.querySelector('i');
@@ -6279,6 +6453,8 @@ async function exportVault() {
 async function importVault() {
   const outerPass = $('importZipPass').value;
   const masterPass = $('importMasterPass').value;
+
+  if (!outerPass) { alert('Введите пароль контейнера'); return; }
   const file = $('importFile').files[0];
 
   if (!file)       { alert('Выберите файл .vlt'); return; }
@@ -6540,31 +6716,32 @@ function attachSwipeToReply(el, msgId) {
     }
 
     if (dx > 0) {
-      el.style.transform = '';
+      el.classList.remove('swipe-active');
       curX = 0;
       return;
     }
 
-    curX = Math.max(dx, -MAX_SHIFT);   // ← ограничитель вернули
-    el.style.transform = `translateX(${curX}px)`;
+    curX = Math.max(dx, -MAX_SHIFT);
+    if (curX <= -20) {
+      el.classList.add('swipe-active');
+    } else {
+      el.classList.remove('swipe-active');
+    }
   };
 
   const finish = () => {
     if (!active) return;
     active = false;
     el.classList.remove('swiping');
+    el.classList.remove('swipe-active');
 
     if (curX <= -THRESHOLD) {
-      el.style.transform = 'translateX(-72px)';
       el.classList.add('swipe-reply');
       if (navigator.vibrate) navigator.vibrate(10);
       startReply(msgId);
       setTimeout(() => {
         el.classList.remove('swipe-reply');
-        el.style.transform = '';
-      }, 250);
-    } else {
-      el.style.transform = '';
+      }, 400);
     }
     curX = 0;
   };
@@ -6573,7 +6750,14 @@ function attachSwipeToReply(el, msgId) {
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', finish);
   el.addEventListener('pointercancel', finish);
-  el.addEventListener('pointerleave', finish);
+  el.addEventListener('pointerleave', (ev) => {
+    // только если палец реально ушёл за границу, а не микродвижение
+    const r = el.getBoundingClientRect();
+    const x = ev.clientX, y = ev.clientY;
+    if (x < r.left - 5 || x > r.right + 5 || y < r.top - 5 || y > r.bottom + 5) {
+      finish();
+    }
+  });
 }
 
 /* ============================================================
@@ -6718,7 +6902,7 @@ async function reencryptAllMsgChunks(oldKey, newKey, sourceStore, targetStore, o
 async function changeMasterPassword(oldPass, newPass, opts = {}) {
   const { onProgress, signal } = opts;
 
-  if (newPass.length < 1) throw new Error('Новый пароль: минимум 6 символов');
+  if (newPass.length < 1) throw new Error('Новый пароль: минимум 1 символ');
   if (newPass === oldPass) throw new Error('Новый пароль совпадает со старым');
 
   // 1. Проверка старого пароля
@@ -6817,7 +7001,7 @@ async function changeMasterPassword(oldPass, newPass, opts = {}) {
  * Сменить wipe-пароль.
  */
 async function changeWipePassword(newWipePass) {
-  if (newWipePass.length < 1) throw new Error('Новый wipe-пароль: минимум 6 символов');
+  if (newWipePass.length < 1) throw new Error('Новый wipe-пароль: минимум 1 символ');
 
   const keyData = await idbGet('key', 'main');
   if (!keyData) throw new Error('Хранилище не найдено');
@@ -6864,7 +7048,7 @@ $('cpMasterBtn').onclick = async () => {
 
   status.textContent = '';
   if (!oldPass) { status.textContent = 'Введите текущий мастер-пароль'; return; }
-  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 6 символов'; return; }
+  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 1 символ'; return; }
   if (newPass !== newPass2) { status.textContent = 'Пароли не совпадают'; return; }
   if (newPass === oldPass) { status.textContent = 'Новый пароль совпадает со старым'; return; }
 
@@ -6930,7 +7114,7 @@ $('cpWipeBtn').onclick = async () => {
   const status = $('cpWipeStatus');
 
   status.textContent = '';
-  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 6 символов'; return; }
+  if (newPass.length < 1) { status.textContent = 'Новый пароль: минимум 1 символ'; return; }
   if (newPass !== newPass2) { status.textContent = 'Пароли не совпадают'; return; }
 
   if (!confirm('Сменить пароль уничтожения?')) return;
@@ -7123,7 +7307,7 @@ sheet.appendChild(header);
 function expandAllInChat() {
   if (!chatMessages) return;
   chatMessages.forEach(m => {
-    if (m.text && m.text.length > MSG_COLLAPSE_THRESHOLD) expandedMsgIds.add(m.id);
+    if (m.text && m.text.length > MSG_COLLAPSE_THRESHOLD) expandedMsgIds.add(m.id); saveExpandedIds();
   });
   renderMessages();
 }
@@ -7131,7 +7315,7 @@ function expandAllInChat() {
 function collapseAllInChat() {
   if (!chatMessages) return;
   chatMessages.forEach(m => {
-    expandedMsgIds.delete(m.id);
+    expandedMsgIds.delete(m.id); saveExpandedIds();
   });
   renderMessages();
 }
