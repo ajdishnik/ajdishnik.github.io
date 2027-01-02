@@ -4437,12 +4437,14 @@ $('chatBox').addEventListener('scroll', () => {
       const prevChunkIdx = Math.floor((chatMsgStart - 1) / CHUNK_SIZE);
       loadChunk(activeChatId, prevChunkIdx).then(prevChunk => {
         if (!activeChatId) { lazyLoading = false; return; }
+        const prependLen = prevChunk.length;
         chatMessages = prevChunk.concat(chatMessages);
         chatMsgStart = prevChunkIdx * CHUNK_SIZE;
         for (const m of prevChunk) msgIndex.set(m.id, m);
-        // Расширяем рендер-окно на загруженные данные
-        const newEnd = Math.min(chatMessages.length, prevChunk.length + RENDER_WINDOW);
-        renderMessagesWindow(0, newEnd, { fromTop: true });
+        // Сдвигаем рендер-окно, сохраняя тот же видимый контент
+        const newStart = renderWin.start + prependLen;
+        const newEnd = Math.min(chatMessages.length, renderWin.end + prependLen);
+        renderMessagesWindow(newStart, newEnd, { fromTop: true });
         lazyLoading = false;
       }).catch(() => { lazyLoading = false; });
       return;
