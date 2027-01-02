@@ -5610,6 +5610,9 @@ $('tabSettings').onclick = () => {
   updateStorageInfo();
 };
 
+// Запускаем автоматическое обновление один раз
+setInterval(updateStorageInfo, 2000);
+
 function fmtBytes(b) {
   if (b === 0) return '0 Б';
   const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
