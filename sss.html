@@ -64,7 +64,7 @@
     background-color: #0a0a12;
     min-height: 100%;
     transition: background-color .4s ease;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
   }
 
   body {
@@ -616,7 +616,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     margin-top: 4px;
   }
   .chat-box::-webkit-scrollbar { width: 8px; }
@@ -2383,7 +2383,6 @@ const WIPE_ITER = 200000;
 const MAX_ATTEMPTS = 3;
 
 const CHUNK_SIZE = 200;               // сообщений в одном чанке
-const RENDER_WINDOW = 120;            // сообщений в DOM одновременно
 const PERSIST_DEBOUNCE = 300;         // мс
 
 const MSG_COLLAPSE_THRESHOLD = 300;   // если длиннее — сворачиваем
@@ -2406,8 +2405,11 @@ let salt = null;
 let wipeSalt = null;
 let meta = null;                      // { secrets, chats, files } — БЕЗ messages
 let activeChatId = null;
-let chatMessages = null;              // плоский массив сообщений активного чата
+let chatMessages = null;              // плоский массив сообщений активного чата (загружённая часть)
 let msgIndex = new Map();             // id -> message
+let chatMsgStart = 0;                 // абсолютный индекс chatMessages[0] в полном чате
+let chatTotalMsgs = 0;                // общее число сообщений в чате
+let lazyLoading = false;              // флаг: идёт ли подгрузка чанка (анти-расшуровка)
 const expandedMsgIds = new Set();     // id сообщений, развёрнутых пользователем
 const LS_EXPANDED = 'vault_expanded_msgs';
 (function restoreExpanded() {
@@ -3906,7 +3908,19 @@ async function openChat(chatId) {
   hideReplyPreview();
 
   try {
-    chatMessages = await loadAllMessages(chatId);
+    const chunkCount = chat.chunks || 0;
+    if (chunkCount === 0) {
+      chatMessages = [];
+      chatMsgStart = 0;
+      chatTotalMsgs = 0;
+    } else {
+      // Load only the LAST chunk for instant open
+      const lastIdx = chunkCount - 1;
+      const lastChunk = await loadChunk(chatId, lastIdx);
+      chatMessages = lastChunk;
+      chatMsgStart = (chunkCount - 1) * CHUNK_SIZE;
+      chatTotalMsgs = (chunkCount - 1) * CHUNK_SIZE + lastChunk.length;
+    }
   } catch (e) {
     activeChatId = null;
     alert('Ошибка загрузки чата: ' + e.message);
@@ -3915,6 +3929,7 @@ async function openChat(chatId) {
   msgIndex.clear();
   expandedMsgIds.clear(); saveExpandedIds();
   for (const m of chatMessages) msgIndex.set(m.id, m);
+  lazyLoading = false;
 
   $('chatsListView').classList.add('hidden');
   $('chatView').classList.remove('hidden');
@@ -3938,6 +3953,9 @@ function backToList() {
   activeChatId = null;
   chatMessages = null;
   msgIndex.clear();
+  chatMsgStart = 0;
+  chatTotalMsgs = 0;
+  lazyLoading = false;
   expandedMsgIds.clear(); saveExpandedIds();
   pinSheetOpen = false;
   hideReplyPreview();
@@ -3962,7 +3980,8 @@ function renderChatListIfVisible() {
    ЗАКРЕПЫ
    ============================================================ */
 function renderPinBar() {
-  const pinned = chatMessages ? chatMessages.filter(m => m.pinned) : [];
+  const chat = meta.chats.find(c => c.id === activeChatId);
+  const pinned = (chat && chat.pinnedMsgs) ? chat.pinnedMsgs : [];
   if (pinned.length === 0) {
     $('pinBar').classList.add('hidden');
     $('pinSheet').classList.add('hidden');
@@ -3980,30 +3999,53 @@ function renderPinSheet() {
   const sheet = $('pinSheet');
   sheet.innerHTML = '';
 
-  chatMessages.filter(m => m.pinned).forEach(m => {
+  const chat = meta.chats.find(c => c.id === activeChatId);
+  const pinned = (chat && chat.pinnedMsgs) ? chat.pinnedMsgs : [];
+
+  pinned.forEach(ref => {
     const row = document.createElement('div');
     row.className = 'pin-row';
 
     const txt = document.createElement('div');
     txt.className = 'pr-text';
-    txt.textContent = m.text || (m.fileId ? '📎 Файл' : '(пусто)');
+    txt.textContent = ref.text || '(пусто)';
 
     const unpin = document.createElement('button');
     unpin.className = 'pr-unpin';
     unpin.textContent = '✕';
     unpin.onclick = async (e) => {
       e.stopPropagation();
-      m.pinned = false;
-      await updateMessageInChunks(activeChatId, m.id, mm => { mm.pinned = false; });
+      // Убираем из pinnedMsgs
+      const idx = chat.pinnedMsgs.findIndex(r => r.id === ref.id);
+      if (idx >= 0) chat.pinnedMsgs.splice(idx, 1);
+      // Снимаем флаг из чанка
+      const m = msgIndex.get(ref.id);
+      if (m) m.pinned = false;
+      await updateMessageInChunks(activeChatId, ref.id, mm => { mm.pinned = false; });
       await flushPersistMeta();
       renderPinBar();
       renderMessages();
     };
 
-    row.onclick = () => {
+    row.onclick = async () => {
       pinSheetOpen = false;
       $('pinSheet').classList.add('hidden');
-      highlightMessage(m.id);
+      // Навигация: если сообщение в памяти — подсветить, иначе загрузить чанк
+      if (msgIndex.has(ref.id)) {
+        suppressScrollLoad = true;
+        renderMessages({ focusId: ref.id });
+        setTimeout(() => { suppressScrollLoad = false; }, 300);
+      } else {
+        // Ищем в каком чанке — просто загружаем по IDB
+        try {
+          const key = activeChatId + ':' + ref.id;
+          const store = await idbGetStore('messages');
+          const rec = await store.get(key);
+          if (rec && rec.chunkIdx !== undefined) {
+            await navigateToHit({ msgId: ref.id, chunkIdx: rec.chunkIdx, localIdx: 0 });
+          }
+        } catch(e) { /* ignore */ }
+      }
     };
 
     row.append(txt, unpin);
@@ -4027,11 +4069,6 @@ function findMessage(id) {
   return msgIndex.get(id) || null;
 }
 
-let renderWin = {
-  start: 0,
-  end: 0,
-  spacers: { top: null, bottom: null },
-};
 
 function renderMessages(opts = {}) {
   const { scrollToBottom = false, focusId = null } = opts;
@@ -4049,54 +4086,11 @@ function renderMessages(opts = {}) {
   const total = chatMessages ? chatMessages.length : 0;
   if (total === 0) {
     box.innerHTML = '<div class="empty">Пока пусто.<br>Напишите первое сообщение.</div>';
-    renderWin.start = 0;
-    renderWin.end = 0;
     return;
   }
 
-  let start, end;
-  if (scrollToBottom) {
-    // Прокрутить в самый низ: показываем последние RENDER_WINDOW сообщений
-    end = total;
-    start = Math.max(0, total - RENDER_WINDOW);
-  } else if (focusId) {
-    // Прокрутить к конкретному сообщению: центрируем окно вокруг него
-    const idx = chatMessages.findIndex(m => m.id === focusId);
-    if (idx < 0) {
-      start = Math.max(0, total - RENDER_WINDOW);
-      end = total;
-    } else {
-      start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
-      end = Math.min(total, start + RENDER_WINDOW);
-    }
-  } else {
-    // Сохраняем текущее окно (renderWin.start / renderWin.end),
-    // но уважаем renderWin.end, если он уже задан (например, из renderMessagesWindow).
-    start = renderWin.start;
-    if (renderWin.end > start) {
-      end = Math.min(total, renderWin.end);
-    } else {
-      end = Math.min(total, start + RENDER_WINDOW);
-    }
-    // Защита от пустого/инвертированного окна и от слишком большого окна
-    if (start >= total || end <= start) {
-      start = Math.max(0, total - RENDER_WINDOW);
-      end = total;
-    }
-    if (end - start > RENDER_WINDOW * 2) {
-      end = Math.min(total, start + RENDER_WINDOW);
-    }
-  }
-
-  renderWin.start = start;
-  renderWin.end = end;
-
-  const topSpacer = document.createElement('div');
-  topSpacer.className = 'virt-spacer-top';
-  topSpacer.style.height = '0px';
-  box.appendChild(topSpacer);
-
-  for (let idx = start; idx < end; idx++) {
+  // ─── РЕНДЕРИМ ВСЕ ЗАГРУЖЕННЫЕ СООБЩЕНИЯ (макс. 2 чанка = 400) ───
+  for (let idx = 0; idx < total; idx++) {
     const m = chatMessages[idx];
     const prev = idx > 0 ? chatMessages[idx - 1] : null;
     const curTs = m.ts || Date.now();
@@ -4223,6 +4217,18 @@ function renderMessages(opts = {}) {
     metaEl.appendChild(act('📌', m.pinned ? 'Открепить' : 'Закрепить', async () => {
       m.pinned = !m.pinned;
       await updateMessageInChunks(activeChatId, m.id, mm => { mm.pinned = m.pinned; });
+      // Обновляем pinnedMsgs в meta
+      const chat = meta.chats.find(c => c.id === activeChatId);
+      if (chat) {
+        if (!chat.pinnedMsgs) chat.pinnedMsgs = [];
+        const ref = chat.pinnedMsgs.find(r => r.id === m.id);
+        if (m.pinned) {
+          if (!ref) chat.pinnedMsgs.push({ id: m.id, text: m.text || '', time: m.time, ts: m.ts });
+          else { ref.text = m.text || ''; ref.time = m.time; ref.ts = m.ts; }
+        } else {
+          chat.pinnedMsgs.splice(chat.pinnedMsgs.indexOf(ref), 1);
+        }
+      }
       await flushPersistMeta();
       renderPinBar();
       renderMessages();
@@ -4287,11 +4293,6 @@ function renderMessages(opts = {}) {
     box.appendChild(el);
   }
 
-  const bottomSpacer = document.createElement('div');
-  bottomSpacer.className = 'virt-spacer-bottom';
-  bottomSpacer.style.height = '0px';
-  box.appendChild(bottomSpacer);
-
   if (scrollToBottom) {
     box.scrollTop = box.scrollHeight;
     // Повторно прокручиваем после того, как DOM «устаканится»
@@ -4332,69 +4333,48 @@ function renderMessages(opts = {}) {
  * anchor.fromTop === true  → сохраняем расстояние от верха (при догрузке сверху).
  * anchor.fromTop === false → сохраняем scrollTop как есть (при догрузке снизу).
  */
-function renderMessagesWindow(newStart, newEnd, anchor) {
-  const box = $('chatBox');
-  const prevScrollTop = box.scrollTop;
-  const prevScrollHeight = box.scrollHeight;
-
-  const total = chatMessages.length;
-  let s = Math.max(0, Math.min(newStart, Math.max(0, total - 1)));
-  let e = Math.min(total, Math.max(s + 1, newEnd));   // end всегда > start
-  renderWin.start = s;
-  renderWin.end = e;
-
-  renderMessages({ preserveFocus: true });
-
-  if (anchor && anchor.fromTop) {
-    const newScrollHeight = box.scrollHeight;
-    const delta = newScrollHeight - prevScrollHeight;
-    box.scrollTop = prevScrollTop + delta;
-  } else {
-    box.scrollTop = prevScrollTop;
-  }
-}
-
 let scrollLoadLock = false;
-let justOpenedChat = false;   // ← НОВОЕ
-let suppressScrollLoad = false;   // ← НОВОЕ: не догружать окно во время программного скролла к хиту
+let justOpenedChat = false;
+let suppressScrollLoad = false;
 
 $('chatBox').addEventListener('scroll', () => {
-  if (scrollLoadLock) return;
-  if (suppressScrollLoad) return;   // ← НОВОЕ: не догружать во время программного скролла к хиту
+  if (scrollLoadLock || suppressScrollLoad || lazyLoading) return;
   if (!chatMessages || chatMessages.length === 0) return;
-    // При активном поиске не догружать окно автоматически —
-  // это ломает центровку хита. Пользователь может скроллить вручную.
   if (searchQuery) return;
 
-  // Пропускаем первый scroll после открытия чата
-  // (он сгенерирован программной прокруткой вниз)
-  if (justOpenedChat) {
-    justOpenedChat = false;
-    return;
-  }
+  if (justOpenedChat) { justOpenedChat = false; return; }
 
   const box = $('chatBox');
-  const total = chatMessages.length;
   const nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 50;
 
-  // ВЕРХ: догружаем предыдущие сообщения
-  // НЕ срабатываем, если мы одновременно близко к низу (короткий чат)
-  if (box.scrollTop < 200 && renderWin.start > 0 && !nearBottom) {
-    scrollLoadLock = true;
-    const newStart = Math.max(0, renderWin.start - RENDER_WINDOW);
-    renderMessagesWindow(newStart, renderWin.end, { fromTop: true });
-    setTimeout(() => { scrollLoadLock = false; }, 100);
+  // ═══ ВЕРХ: подгружаем предыдущий чанк из IDB ═══
+  if (box.scrollTop < 300 && !nearBottom && chatMsgStart > 0) {
+    lazyLoading = true;
+    const prevChunkIdx = Math.floor((chatMsgStart - 1) / CHUNK_SIZE);
+    loadChunk(activeChatId, prevChunkIdx).then(prevChunk => {
+      if (!activeChatId) { lazyLoading = false; return; }
+      const firstMsgEl = box.querySelector('.msg');
+      const firstMsgId = firstMsgEl?.dataset?.id || null;
+      const firstMsgOldOffset = firstMsgEl ? firstMsgEl.offsetTop : 0;
+      const prevScrollTop = box.scrollTop;
+      chatMessages = prevChunk.concat(chatMessages);
+      chatMsgStart = prevChunkIdx * CHUNK_SIZE;
+      for (const m of prevChunk) msgIndex.set(m.id, m);
+      suppressScrollLoad = true;
+      renderMessages();
+      // Корректное восстановление: новый offset − старый offset + старый scroll
+      if (firstMsgId) {
+        const el = box.querySelector('[data-id="' + firstMsgId + '"]');
+        if (el) box.scrollTop = el.offsetTop - firstMsgOldOffset + prevScrollTop;
+      }
+      setTimeout(() => { suppressScrollLoad = false; }, 100);
+      lazyLoading = false;
+    }).catch(() => { lazyLoading = false; });
     return;
   }
 
-  // НИЗ: догружаем следующие сообщения
-  if (nearBottom && renderWin.end < total) {
-    scrollLoadLock = true;
-    const newEnd = Math.min(total, renderWin.end + RENDER_WINDOW);
-    renderMessagesWindow(renderWin.start, newEnd, { fromTop: false });
-    setTimeout(() => { scrollLoadLock = false; }, 100);
-    return;
-  }
+  // ═══ НИЗ: не догружаем — мы всегда открываем чат с последних сообщений ═══
+  // Скролл вниз = просто скролл по уже загруженным сообщениям.
 }, { passive: true });
 
 /* ============================================================
@@ -4493,14 +4473,29 @@ function appendLinkified(container, text) {
 
 
 
-function highlightMessage(id) {
+async function highlightMessage(id) {
   let el = document.querySelector(`.msg[data-id="${id}"]`);
   if (!el) {
-    const idx = chatMessages ? chatMessages.findIndex(m => m.id === id) : -1;
-    if (idx < 0) return;
-    renderWin.start = Math.max(0, idx - Math.floor(RENDER_WINDOW / 2));
-    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
-    renderMessages({ focusId: id });
+    // Сообщение не в DOM — пробуем найти в загруженных данных
+    if (msgIndex.has(id)) {
+      renderMessages({ focusId: id });
+    } else {
+      // Не в памяти — ищем в IDB
+      try {
+        const store = await idbGetStore('messages');
+        // Сканируем чанки до нахождения нужного ID
+        const chat = meta.chats.find(c => c.id === activeChatId);
+        if (!chat) return;
+        for (let ci = 0; ci < (chat.chunks || 0); ci++) {
+          const chunk = await loadChunk(activeChatId, ci);
+          if (!chunk) continue;
+          if (chunk.some(m => m.id === id)) {
+            await navigateToHit({ msgId: id, chunkIdx: ci, localIdx: chunk.findIndex(m => m.id === id) });
+            break;
+          }
+        }
+      } catch(e) { return; }
+    }
     el = document.querySelector(`.msg[data-id="${id}"]`);
     if (!el) return;
   }
@@ -5201,8 +5196,7 @@ function closeSearch() {
   for (let i = 0; i < renderedMsgs.length; i++) {
     if (renderedMsgs[i].getBoundingClientRect().bottom > boxTop + 2) {
       anchorId = renderedMsgs[i].dataset.id;
-      // Абсолютный индекс = старт виртуального окна + локальный
-      anchorChatIdx = renderWin.start + i;
+      anchorChatIdx = i;
       break;
     }
   }
@@ -5210,12 +5204,6 @@ function closeSearch() {
   searchQuery = '';
   searchHits = [];
   searchCurrent = -1;
-
-  // 2) Гарантируем, что якорь попадёт в новое виртуальное окно
-  if (anchorChatIdx >= 0) {
-    renderWin.start = Math.max(0, anchorChatIdx - 5);
-    renderWin.end = Math.min(chatMessages.length, renderWin.start + RENDER_WINDOW);
-  }
 
   renderMessages();
 
@@ -5251,19 +5239,30 @@ async function runSearch(query) {
   }
 
   const q = searchQuery.toLowerCase();
-  chatMessages.forEach((m, idx) => {
-    if (!m.text) return;
-    const low = m.text.toLowerCase();
-    let pos = 0;
-    let markIndex = 0;
-    while (true) {
-      const i = low.indexOf(q, pos);
-      if (i < 0) break;
-      searchHits.push({ msgId: m.id, idx, markIndex });
-      markIndex++;
-      pos = i + q.length;
+  const chat = meta.chats.find(c => c.id === activeChatId);
+  if (!chat) return;
+  const chunkCount = chat.chunks || 0;
+
+  // Проходим по ВСЕМ чанкам из IDB (не только загруженным)
+  for (let ci = 0; ci < chunkCount; ci++) {
+    let chunk;
+    try { chunk = await loadChunk(activeChatId, ci); } catch { continue; }
+    if (!chunk) continue;
+    const baseIdx = ci * CHUNK_SIZE; // абсолютный индекс первого сообщения в чанке
+    for (let li = 0; li < chunk.length; li++) {
+      const m = chunk[li];
+      if (!m.text) continue;
+      const low = m.text.toLowerCase();
+      let pos = 0, markIndex = 0;
+      while (true) {
+        const i = low.indexOf(q, pos);
+        if (i < 0) break;
+        searchHits.push({ msgId: m.id, idx: baseIdx + li, markIndex, chunkIdx: ci, localIdx: li });
+        markIndex++;
+        pos = i + q.length;
+      }
     }
-  });
+  }
 
   if (searchHits.length === 0) {
     $('searchCount').textContent = '0';
@@ -5273,7 +5272,34 @@ async function runSearch(query) {
 
   searchCurrent = 0;
   updateSearchCounter();
-  renderMessages({ focusId: searchHits[0].msgId });
+  await navigateToHit(searchHits[0]);
+}
+
+/**
+ * Навигация к хиту поиска: если чанк не загружен — загружаем,
+ * затем центрируем рендер-окно на сообщении.
+ */
+async function navigateToHit(hit) {
+  const { msgId, chunkIdx, localIdx } = hit;
+  // Проверяем, загружен ли нужный чанк
+  const localOffset = (chunkIdx * CHUNK_SIZE) - chatMsgStart;
+  if (localOffset < 0 || localOffset + 1 > chatMessages.length) {
+    // Чанк не в текущей памяти — загружаем
+    const chunk = await loadChunk(activeChatId, chunkIdx);
+    if (chunk) {
+      // Вставляем в правильное место
+      const insertAt = Math.max(0, Math.min(chatMessages.length, chunkIdx * CHUNK_SIZE - chatMsgStart));
+      chatMessages.splice(insertAt, 0, ...chunk);
+      chatMsgStart = Math.min(chatMsgStart, chunkIdx * CHUNK_SIZE);
+      for (const m of chunk) msgIndex.set(m.id, m);
+    }
+  }
+  // Теперь msgIndex должен содержать сообщение
+  if (msgIndex.has(msgId)) {
+    suppressScrollLoad = true;
+    renderMessages({ focusId: msgId });
+    setTimeout(() => { suppressScrollLoad = false; }, 300);
+  }
 }
 
 function updateSearchCounter() {
@@ -5284,12 +5310,12 @@ function updateSearchCounter() {
   $('searchCount').textContent = `${searchCurrent + 1} / ${searchHits.length}`;
 }
 
-function goSearch(delta) {
+async function goSearch(delta) {
   if (searchHits.length === 0) return;
   searchCurrent = (searchCurrent + delta + searchHits.length) % searchHits.length;
   updateSearchCounter();
   const hit = searchHits[searchCurrent];
-  renderMessages({ focusId: hit.msgId });
+  await navigateToHit(hit);
 }
 
 $('searchNext').onclick = () => goSearch(+1);
@@ -5881,7 +5907,8 @@ async function createChat() {
     createdAt: now,
     updatedAt: now,
     chunks: 0,
-    lastPreview: ''
+    lastPreview: '',
+    pinnedMsgs: []
   };
 
   meta.chats.push(chat);
@@ -7471,12 +7498,8 @@ $('chatBox').addEventListener('scroll', updateScrollDownBtn, { passive: true });
 
 scrollDownBtn.onclick = () => {
   if (!chatMessages || chatMessages.length === 0) return;
-  if (renderWin.end >= chatMessages.length) {
-    $('chatBox').scrollTop = $('chatBox').scrollHeight;
-    updateScrollDownBtn();
-  } else {
-    renderMessages({ scrollToBottom: true });
-  }
+  $('chatBox').scrollTop = $('chatBox').scrollHeight;
+  updateScrollDownBtn();
 };
 
 /* ============================================================
